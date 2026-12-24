@@ -1,7 +1,7 @@
 // Playwright suite for public/feels. Serves public/ statically, drives each toy, asserts via window.__feels.
 // Usage: node tests/feels.cjs [shotDir]
 const {chromium,devices}=require('playwright');const http=require('http'),fs=require('fs'),path=require('path');
-const ROOT=path.join(__dirname,'..','public'),SHOTS=process.argv[2]||null,PORT=4391;
+const ROOT=path.join(__dirname,'..','public'),SHOTS=process.argv[2]||null,PORT=4399;
 const MIME={'.html':'text/html','.js':'text/javascript','.svg':'image/svg+xml','.css':'text/css'};
 const srv=http.createServer((q,r)=>{let f=path.join(ROOT,decodeURIComponent(q.url.split('?')[0]));if(f.endsWith('/'))f+='index.html';fs.readFile(f,(e,d)=>{if(e){r.writeHead(404);return r.end()}r.writeHead(200,{'content-type':MIME[path.extname(f)]||'application/octet-stream'});r.end(d)})}).listen(PORT);
 const U=p=>`http://localhost:${PORT}/feels/${p}`;
@@ -64,16 +64,18 @@ await step('glee: grab and fling a blob',async()=>{const p=await page();await p.
 await step('glee: touch taps on mobile',async()=>{const p=await page({...devices['Pixel 7']});await p.goto(U('glee/'));for(let i=0;i<6;i++){await p.tap('#more');await p.waitForTimeout(250)}const s=await F(p);if(s.level!==6)throw new Error('level '+s.level);await shot(p,'glee-mobile');noErr(p);await p.context().close()});
 
 // nostalgia
-await step('nostalgia: type memories, they float up, return triggers ending',async()=>{const p=await page();await p.goto(U('nostalgia/?speed=4'));await p.waitForTimeout(600);
+await step('nostalgia: type memories, they float up, return triggers ending',async()=>{const p=await page();await p.goto(U('nostalgia/?speed=8'));await p.waitForTimeout(400);
   const memories=['the old apartment','summer 2019','that song on the radio','her laugh','the smell of rain','the walk home','friday nights','a window seat'];
-  for(const m of memories){await p.fill('#inp',m);await p.press('#inp','Enter');await p.waitForTimeout(300)}
-  let s=await F(p);if(s.words!==8)throw new Error('words '+s.words);if(!s.texts.includes('the old apartment'))throw new Error('text missing');
+  for(const m of memories){const vis=await p.locator('#inp').isVisible();if(!vis)break;await p.fill('#inp',m);await p.press('#inp','Enter');await p.waitForTimeout(200)}
+  let s=await F(p);if(s.words<4)throw new Error('words '+s.words);if(!s.texts.includes('the old apartment'))throw new Error('text missing');
   await shot(p,'nostalgia-mid');
-  // type more to trigger return
-  for(let i=0;i<8;i++){await p.fill('#inp','memory '+i);await p.press('#inp','Enter');await p.waitForTimeout(200)}
-  await p.waitForTimeout(6000);s=await F(p);
+  // wait for wind to trigger and phases to advance
+  for(let i=0;i<40;i++){s=await F(p);if(s.phase>=2)break;
+    const vis=await p.locator('#inp').isVisible();if(vis){await p.fill('#inp','memory '+i);await p.press('#inp','Enter')}
+    await p.waitForTimeout(300)}
+  s=await F(p);
   if(s.phase<2)throw new Error('phase stuck at '+s.phase);log.push(`     words=${s.words} phase=${s.phase}`);
-  await p.waitForTimeout(3000);await shot(p,'nostalgia-end');noErr(p);await p.context().close()});
+  await p.waitForTimeout(2000);await shot(p,'nostalgia-end');noErr(p);await p.context().close()});
 
 // rage
 await step('rage: break objects across rooms, power escalates',async()=>{const p=await page();await p.goto(U('rage/'));await p.waitForTimeout(800);

@@ -14,11 +14,13 @@ canvas{position:fixed;inset:0;width:100%;height:100%}
 #end p{color:#c8d4e855;font:15px ui-serif,Georgia,serif;max-width:400px}
 #end .row{margin-top:24px;display:flex;gap:12px}
 #end a,#end button{background:#c8d4e822;color:#c8d4e8;border:1px solid #c8d4e844;border-radius:99px;padding:8px 16px;font:14px ui-sans-serif;cursor:pointer;text-decoration:none}
+#hint{position:fixed;left:0;right:0;top:38%;text-align:center;font:italic 300 15px/1.5 ui-serif,Georgia,serif;color:#c8d4e855;pointer-events:none;z-index:2;transition:opacity 2s}
 </style></head><body>
 <canvas id="c"></canvas>
 <div id="thought"></div>
 <a id="back" href="../">← feels</a>
-<div id="end"><h2 id="endline">it waved at you.</h2><p>P+, A−, D inverted. Pleasant, quiet, and something very small had all the power. You couldn't help. You could only be near.</p><div class="row"><button id="again">watch again</button><a href="../">← feels</a></div></div>
+<div id="hint"></div>
+<div id="end"><h2 id="endline">it waved at you.</h2><p id="endp"></p><div class="row"><button id="again">watch again</button><a href="../">← feels</a></div></div>
 <script>
 const cv=document.getElementById('c'),cx=cv.getContext('2d'),$=id=>document.getElementById(id);
 const speed=+(new URLSearchParams(location.search).get('speed')||1);
@@ -57,19 +59,22 @@ function hillY(hx,hill){// 0..1 along hill → height
 function groundY(wx){const hill=hills[Math.min(C.hillIdx,hills.length-1)];return H*(1-hillY(wx/W,hill))-.05*H}
 
 // ---------- thoughts ----------
+let wasNear=false,leftCount=0,firstNotice=false;
 const THOUGHTS={
-  idle:['...','okay.','okay. okay.','i can do this.','one more try.','the hill is big.','i am small.','but i am here.'],
+  idle:['...','okay.','okay. okay.','the hill is big.','i am small.','but i am here.'],
   climbing:['hff.','hff. hff.','almost...','one step.','don\'t look down.','keep going.','i think i can.'],
   falling:['oof.','...ow.','it\'s okay.','that\'s fine.','try again.','the ground is nice too.'],
   scared:['...what is that.','it\'s so big.','please don\'t.','i\'ll just wait.'],
-  brave:['oh.','oh, it\'s warm here.','you\'re still there.','that helps.','thank you.'],
+  notice:['...oh.','someone\'s there.','hello?','is someone there?'],
+  brave:['it\'s warmer when you\'re close.','you\'re still here.','that helps.','i don\'t know why but that helps.','thank you for not leaving.'],
+  left:['...oh.','it got cold.','where did you go?','please come back.','i was doing better when you were here.','it\'s harder alone.'],
   summit:['i did it.','oh.','oh wow.','it\'s beautiful up here.','i can see everything.'],
-  wave:['hi :)','thank you for staying.','you helped. just by being here.'],
+  wave:['hi :)','thank you for staying.','you helped. just by being here.','i couldn\'t have done it alone.'],
   looking:['there\'s another one.','it\'s bigger.','...okay.','here we go.'],
 };
 let lastThought='',thoughtT=0;
-function think(cat){
-  if(T-thoughtT<3/speed)return;thoughtT=T;
+function think(cat,force){
+  if(!force&&T-thoughtT<3/speed)return;thoughtT=T;
   const pool=THOUGHTS[cat].filter(t=>t!==lastThought);const t=pool[Math.random()*pool.length|0];lastThought=t;
   const el=$('thought');el.textContent=t;el.style.opacity=1;el.style.left=(C.x-el.offsetWidth/2)+'px';el.style.top=(C.y-SIZE*5-30)+'px';
   clearTimeout(el._t);el._t=setTimeout(()=>el.style.opacity=0,2800/speed)}
@@ -85,10 +90,19 @@ let idleThinkNext=2;
 function update(dt){
   C.breath=Math.sin(T*2)*.5;C.blink-=dt;if(C.blink<-.1)C.blink=2+Math.random()*3;
   const gy=groundY(C.x),cd=curDist(),near=cd<120,veryNear=cd<50,fast=cd<200&&Math.abs(mx-(C.x))>60;
-  // bravery: increases when cursor is near and still, decreases when far or fast
-  if(near&&!fast)C.bravery=Math.min(1,C.bravery+dt*.15);
-  else if(veryNear)C.bravery=Math.min(1,C.bravery+dt*.1);
-  else C.bravery=Math.max(0,C.bravery-dt*.04);
+  // first time cursor gets close — the creature notices
+  if(near&&!firstNotice&&mx>0){firstNotice=true;think('notice',true);$('hint').style.opacity=0}
+  // detect when cursor leaves after being near
+  if(near&&!fast){if(!wasNear)wasNear=true;C.bravery=Math.min(1,C.bravery+dt*.15)}
+  else if(veryNear){if(!wasNear)wasNear=true;C.bravery=Math.min(1,C.bravery+dt*.1)}
+  else{
+    if(wasNear&&C.bravery>.15&&C.state!=='summit'&&C.state!=='falling'){
+      wasNear=false;leftCount++;think('left',true);
+      C.bravery=Math.max(0,C.bravery*.3-.1);
+      if(C.state==='climbing'){setState('idle');idleThinkNext=4}
+    }
+    C.bravery=Math.max(0,C.bravery-dt*.04);
+  }
 
   const hill=hills[Math.min(C.hillIdx,hills.length-1)];
   const peakX=W*hill.peak,peakY=H*(1-hill.h)-.05*H;
@@ -96,8 +110,8 @@ function update(dt){
   switch(C.state){
     case 'idle':{
       C.vx*=.9;C.vy=0;C.y=gy;
-      if(fast&&cd<180){setState('scared');think('scared');break}
-      if(T-C.stateT>idleThinkNext/speed){think(C.bravery>.4?'brave':'idle');idleThinkNext=4+Math.random()*3}
+      if(fast&&cd<180&&T-C.stateT>.5){setState('scared');think('scared');break}
+      if(T-C.stateT>idleThinkNext/speed){think(near&&C.bravery>.2?'brave':C.bravery>.4?'brave':'idle');idleThinkNext=4+Math.random()*3}
       if(C.bravery>.35){setState('climbing');peep(false);break}
       // fidget
       C.legs[0]=Math.sin(T*1.5)*.15;C.legs[2]=-C.legs[0];break}
@@ -128,7 +142,12 @@ function update(dt){
       if(T-C.stateT>2/speed&&C.waveT<0){C.waveT=T;think('wave');peep(true)}
       if(C.waveT>0&&T-C.waveT>4/speed){
         if(C.hillIdx<hills.length-1){C.hillIdx++;C.x=W*hills[C.hillIdx].start+30;C.y=groundY(C.x);C.summit=false;C.waveT=-1;C.bravery=.1;setState('idle');think('looking');idleThinkNext=3}
-        else{ended=true;setTimeout(()=>{$('endline').textContent=C.fallCount>3?'it fell '+C.fallCount+' times. it got back up '+C.fallCount+' times.':'it waved at you.';$('end').classList.add('on')},3000/speed)}}
+        else{ended=true;setTimeout(()=>{
+          let h,p;
+          if(leftCount>=3){h='it kept going. even when you left.';p='it noticed every time. it climbed anyway. but it was always easier when you were close.'}
+          else if(C.fallCount>3){h='it fell '+C.fallCount+' times. it got back up '+C.fallCount+' times.';p='you couldn\'t catch it. you couldn\'t carry it. all you could do was stay, and that was enough.'}
+          else{h='it waved at you.';p='you didn\'t do anything. you were just there. somehow, that was everything.'}
+          $('endline').textContent=h;$('endp').textContent=p;$('end').classList.add('on')},3000/speed)}}
       break}
   }
 }
@@ -209,4 +228,8 @@ function loop(now){const dt=Math.min(.05,(now-last)/1000)*speed;last=now;T+=dt;
   requestAnimationFrame(loop)}
 requestAnimationFrame(loop);
 cv.addEventListener('pointerdown',()=>audio());
+// opening hint
+setTimeout(()=>{const h=$('hint');h.textContent='it doesn\'t know you\'re here yet.';h.style.opacity=1},1200/speed);
+setTimeout(()=>{$('hint').textContent='move closer.'},4500/speed);
+setTimeout(()=>{$('hint').style.opacity=0},7500/speed);
 </script></body></html>
