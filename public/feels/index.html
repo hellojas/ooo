@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>feels — six toys, six emotions</title>
+<title>feels — toys for emotions</title>
 <style>
 :root{color-scheme:dark}
 *{box-sizing:border-box}
@@ -39,13 +39,21 @@ h3{font:600 13px/1 ui-sans-serif,system-ui;text-transform:uppercase;letter-spaci
 .list{display:flex;flex-wrap:wrap;gap:6px}
 .list span{font-size:13px;padding:3px 10px;border-radius:99px;background:#1a1924;color:#bdb8cc}
 .list span.pick{background:#e9e6f2;color:#0b0b10;font-weight:700}
+#more{display:block;margin:24px auto 0;background:none;border:1px solid #3a3650;color:#a7a2b8;font:14px/1 ui-sans-serif,system-ui;padding:10px 24px;border-radius:99px;cursor:pointer;transition:all .3s}
+#more:hover{border-color:#8c87a0;color:#e9e6f2;transform:scale(1.04)}
+.hidden{display:none !important}
+.cards.reveal{animation:fadeUp .5s ease-out forwards}
+@keyframes fadeUp{from{opacity:0;transform:translateY(20px)}to{opacity:1;transform:translateY(0)}}
 </style></head><body><main>
 <h1><span>f</span><span>e</span><span>e</span><span>l</span><span>s</span></h1>
-<p class="lede">Six emotions, picked to sit as far apart as possible, and one toy built to push each of them as far as it goes. Wear headphones. Tap once to let the sound in.</p>
-<div class="cards">
+<p class="lede">Emotions, picked to sit as far apart as possible, and one toy built to push each of them as far as it goes. Wear headphones. Tap once to let the sound in.</p>
+<div class="cards" id="cards">
   <a class="card awe" href="awe/"><h2>awe</h2><div class="t">the long zoom</div><p>Hold down and fall outward, past the edge of everything. It doesn't stop.</p></a>
   <a class="card dread" href="dread/"><h2>dread</h2><div class="t">pip, your day assistant</div><p>A friendly little app that helps you plan your day. :)</p></a>
   <a class="card glee" href="glee/"><h2>glee</h2><div class="t">MORE</div><p>There is one button. It says more.</p></a>
+</div>
+<button id="more" onclick="reveal()">there's more</button>
+<div class="cards hidden" id="cards2">
   <a class="card nostalgia" href="nostalgia/"><h2>nostalgia</h2><div class="t">rewind</div><p>Type something you miss.</p></a>
   <a class="card rage" href="rage/"><h2>rage</h2><div class="t">break room</div><p>A room full of precious things. You know what to do.</p></a>
   <a class="card tender" href="tender/"><h2>tenderness</h2><div class="t">tiny</div><p>Something very small is trying very hard.</p></a>
@@ -56,4 +64,5 @@ h3{font:600 13px/1 ui-sans-serif,system-ui;text-transform:uppercase;letter-spaci
 const all="joy sadness fear anger disgust surprise trust anticipation awe wonder elation glee delight amusement contentment serenity relief gratitude pride triumph love tenderness adoration admiration hope inspiration interest curiosity fascination euphoria bliss smugness schadenfreude mischief nostalgia compersion kama-muta dread anxiety terror panic unease uncanny paranoia horror grief melancholy loneliness longing saudade despair shame guilt embarrassment humiliation envy jealousy resentment contempt rage frustration irritation boredom ennui disappointment regret revulsion cringe overwhelm helplessness vertigo sonder liminality frisson tingles cuteness-aggression l'appel-du-vide morbid-curiosity anticipatory-nostalgia hiraeth ambivalence flow overview-effect".split(" ");
 const picks=new Set(["awe","dread","glee","nostalgia","rage","tenderness"]);
 L.innerHTML=all.map(e=>`<span class="${picks.has(e)?'pick':''}">${e.replace(/-/g,' ')}</span>`).join("");
+function reveal(){document.getElementById('more').style.display='none';const c2=document.getElementById('cards2');c2.classList.remove('hidden');c2.classList.add('reveal')}
 </script></body></html>
