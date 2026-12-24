@@ -31,9 +31,11 @@ let W,H,dpr;
 function size(){dpr=Math.min(devicePixelRatio||1,2);W=innerWidth;H=innerHeight;cv.width=W*dpr;cv.height=H*dpr;cx.setTransform(dpr,0,0,dpr,0,0)}
 size();addEventListener('resize',size);
 
-const photos=[],dust=[];
+const photos=[],dust=[],ambient=[];
 let T=0,phase=0,endT=0,mx=W/2,my=H/2;
-let lastPolaroid=null; // the face-down one left behind
+let lastPolaroid=null;
+// floating dust in lamplight
+for(let i=0;i<80;i++)ambient.push({x:Math.random()*2000,y:Math.random()*1200,vx:(Math.random()-.5)*.12,vy:-.08-Math.random()*.15,sz:.6+Math.random()*2.2,ph:Math.random()*6.28,br:.15+Math.random()*.5})
 
 const PROMPTS=['type something you miss','another one. take your time.','what else?','keep going.','it\'s okay.','one more.','as many as you need.',''];
 let promptIdx=0;
@@ -130,10 +132,12 @@ function beginWind(){
   // stagger photos flying away
   const shuffled=[...photos].sort(()=>Math.random()-.5);
   shuffled.forEach((p,i)=>{
-    p.flyDelay=i*.4/speed;
-    p.flyVy=-(2+Math.random()*3)*speed;
-    p.flyVr=(Math.random()-.5)*4;
-    p.flyVx=(Math.random()-.5)*2;
+    p.flyDelay=i*.5/speed;
+    p.flyVy=-(1.5+Math.random()*2.5)*speed;
+    p.flyVr=(Math.random()-.5)*3;
+    p.flyVx=(Math.random()-.5)*2.5;
+    // scatter dust from each departing photo
+    for(let j=0;j<5;j++)dust.push({x:p.x+Math.random()*p.pw,y:p.y+p.ph*.5,vx:(Math.random()-.5)*.8,vy:-Math.random()*.8-.3,life:3+Math.random()*3,born:T+i*.4/speed});
   });
   const totalFlyTime=(shuffled.length*.4+4)/speed;
   setTimeout(()=>{
@@ -159,23 +163,50 @@ addEventListener('pointermove',e=>{mx=e.clientX;my=e.clientY});
 
 // ---------- rendering ----------
 function drawTable(){
-  // dark warm wood surface
-  cx.fillStyle='#120e0a';cx.fillRect(0,0,W,H);
-  // wood grain lines
-  cx.strokeStyle='#1a140e';cx.lineWidth=.5;
-  for(let i=0;i<40;i++){
-    const y=H*(i/40)+Math.sin(i*3.7)*8;
+  cx.fillStyle='#110d09';cx.fillRect(0,0,W,H);
+  // wood grain — richer texture
+  cx.lineWidth=.5;
+  for(let i=0;i<50;i++){
+    const y=H*(i/50)+Math.sin(i*3.7)*8;
+    cx.strokeStyle=i%7===0?'#1e1610':'#16110c';
     cx.beginPath();cx.moveTo(0,y);
-    for(let x=0;x<W;x+=30)cx.lineTo(x,y+Math.sin(x*.01+i)*3);
-    cx.stroke();
-  }
-  // warm overhead lamp light
-  const lampX=W/2,lampY=H*.3;
-  const g=cx.createRadialGradient(lampX,lampY,0,lampX,lampY,Math.max(W,H)*.55);
-  g.addColorStop(0,'rgba(196,169,125,.08)');
-  g.addColorStop(.4,'rgba(196,169,125,.03)');
+    for(let x=0;x<W;x+=25)cx.lineTo(x,y+Math.sin(x*.012+i)*4);
+    cx.stroke()}
+  // warm lamp glow — breathing
+  const lampX=W/2,lampY=H*.28,br=1+.06*Math.sin(T*.8);
+  const g=cx.createRadialGradient(lampX,lampY,0,lampX,lampY,Math.max(W,H)*.6);
+  g.addColorStop(0,`rgba(210,180,130,${.10*br})`);
+  g.addColorStop(.25,`rgba(196,169,125,${.06*br})`);
+  g.addColorStop(.55,`rgba(160,130,90,${.02*br})`);
   g.addColorStop(1,'rgba(0,0,0,0)');
   cx.fillStyle=g;cx.fillRect(0,0,W,H);
+  // secondary side glow
+  const g2=cx.createRadialGradient(W*.3,H*.5,0,W*.3,H*.5,H*.4);
+  g2.addColorStop(0,'rgba(180,140,80,.015)');g2.addColorStop(1,'rgba(0,0,0,0)');
+  cx.fillStyle=g2;cx.fillRect(0,0,W,H);
+}
+function drawAmbient(dt){
+  const lampX=W/2,lampY=H*.28;
+  for(const p of ambient){
+    p.x+=p.vx+Math.sin(T*.3+p.ph)*.08;
+    p.y+=p.vy;
+    if(p.y<-10){p.y=H+10;p.x=Math.random()*W}
+    if(p.x<-10||p.x>W+10)p.x=Math.random()*W;
+    const dx=p.x-lampX,dy=p.y-lampY,dist=Math.hypot(dx,dy);
+    const lampFade=Math.max(.08,1-dist/(Math.max(W,H)*.5));
+    const twinkle=.5+.5*Math.sin(T*1.5+p.ph*3);
+    const a=p.br*lampFade*twinkle*(phase>=2?.3:1);
+    if(a<.01)continue;
+    cx.fillStyle=`rgba(220,190,140,${a*.35})`;
+    cx.beginPath();cx.arc(p.x,p.y,p.sz,0,6.283);cx.fill();
+    if(p.sz>1.5){cx.fillStyle=`rgba(240,210,160,${a*.12})`;cx.beginPath();cx.arc(p.x,p.y,p.sz*2.5,0,6.283);cx.fill()}
+  }
+}
+function drawVignette(){
+  const depth=Math.min(.4,.12+photos.length*.015);
+  const vig=cx.createRadialGradient(W/2,H*.4,Math.min(W,H)*.25,W/2,H/2,Math.max(W,H)*.65);
+  vig.addColorStop(0,'rgba(0,0,0,0)');vig.addColorStop(1,`rgba(0,0,0,${depth})`);
+  cx.fillStyle=vig;cx.fillRect(0,0,W,H);
 }
 
 function drawPolaroid(p,faceDown){
@@ -217,8 +248,11 @@ function drawPolaroid(p,faceDown){
     // vignette inside photo area
     const vig=cx.createRadialGradient(p.b+p.pw/2,p.b+p.ph/2,p.pw*.2,p.b+p.pw/2,p.b+p.ph/2,p.pw*.7);
     vig.addColorStop(0,'rgba(0,0,0,0)');
-    vig.addColorStop(1,`rgba(0,0,0,${.15+.15*(1-dev)})`);
+    vig.addColorStop(1,`rgba(0,0,0,${.18+.2*(1-dev)})`);
     cx.fillStyle=vig;cx.fillRect(p.b,p.b,p.pw,p.ph);
+    // older photos get a warm sepia wash
+    const age=Math.min(1,(T-p.born)/30);
+    if(age>.1){cx.fillStyle=`rgba(180,140,80,${age*.04})`;cx.fillRect(p.b,p.b,p.pw,p.ph)}
 
     // text — appears as it develops
     if(dev>.15){
@@ -286,6 +320,7 @@ function drawDust(){
 
 function draw(dt){
   drawTable();
+  drawAmbient(dt);
 
   // phase 0: photos on table
   if(phase===0||phase===1){
@@ -350,6 +385,7 @@ function draw(dt){
   }
 
   drawDust();
+  drawVignette();
 
   // cursor as grabbing hand during wind phase
   if(phase===1){
