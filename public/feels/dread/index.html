@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>pip ✿ your day assistant</title>
+<style>
+:root{--bg:#e7f3ea;--card:#fffdf7;--ink:#2d3a31;--accent:#5fbf8a;--soft:#8aa592}
+*{box-sizing:border-box}
+html,body{margin:0;min-height:100%;background:var(--bg);color:var(--ink);font:16px/1.45 ui-rounded,"SF Pro Rounded",system-ui,-apple-system,sans-serif;transition:filter 6s,background 6s}
+body{overflow-x:hidden}
+#eyes{position:fixed;inset:0;pointer-events:none;z-index:0}
+.eye{position:absolute;width:46px;height:26px;border-radius:50%;background:#fff;overflow:hidden;opacity:0;transition:opacity 4s,transform .25s;box-shadow:inset 0 0 0 2px #0002;transform:scaleY(1)}
+.eye i{position:absolute;width:14px;height:14px;border-radius:50%;background:#1a1a1a;left:16px;top:6px}
+.eye.shut{transform:scaleY(.05)}
+main{position:relative;z-index:1;max-width:430px;margin:0 auto;padding:28px 16px 80px}
+.card{background:var(--card);border-radius:28px;box-shadow:0 12px 40px #2d3a3118,0 2px 0 #fff inset;padding:22px 20px 18px}
+header{display:flex;gap:14px;align-items:center}
+#pip{width:72px;height:72px;flex:none;transition:transform .4s}
+.bubble{position:relative;background:#f1f8f2;border-radius:18px;padding:11px 14px;font-size:15px;min-height:46px;flex:1}
+.bubble::before{content:"";position:absolute;left:-7px;top:18px;border:8px solid transparent;border-right-color:#f1f8f2;border-left:0}
+h1{font-size:22px;margin:20px 0 4px;letter-spacing:-.01em}
+.sub{color:var(--soft);font-size:13px;margin:0 0 14px}
+ul{list-style:none;margin:0;padding:0}
+li{display:flex;align-items:center;gap:10px;padding:10px 4px;border-bottom:1px dashed #d8e6dc;animation:in .6s ease both;position:relative}
+@keyframes in{from{opacity:0;transform:translateY(-6px)}}
+li label{flex:1;display:flex;gap:10px;align-items:center;cursor:pointer}
+li input{appearance:none;width:22px;height:22px;border-radius:8px;border:2px solid var(--accent);display:grid;place-items:center;flex:none;cursor:pointer;margin:0}
+li input:checked{background:var(--accent)}
+li input:checked::after{content:"✓";color:#fff;font-size:14px;font-weight:800}
+li input:checked+span{text-decoration:line-through;color:var(--soft)}
+li .del{border:0;background:none;color:#c9b3b3;font-size:18px;cursor:pointer;transition:transform .12s;padding:2px 6px}
+li.bad span{color:#6b3d3d}
+form{display:flex;gap:8px;margin-top:14px}
+input[type=text]{flex:1;border:2px solid #d8e6dc;border-radius:14px;padding:10px 12px;font:inherit;background:#fff;color:var(--ink);outline:none}
+input[type=text]:focus{border-color:var(--accent)}
+button.go{border:0;border-radius:14px;background:var(--accent);color:#fff;font:700 15px ui-rounded,system-ui;padding:10px 16px;cursor:pointer}
+.bar{height:8px;background:#e5efe8;border-radius:9px;margin:16px 0 4px;overflow:hidden}
+.bar i{display:block;height:100%;background:var(--accent);width:0;transition:width 1s}
+.barl{font-size:12px;color:var(--soft)}
+#exit{position:fixed;bottom:12px;left:12px;font-size:12px;color:#7d8f82;text-decoration:none;z-index:5;opacity:.7}
+#corner{position:fixed;right:10px;bottom:10px;width:22px;height:12px;z-index:4}
+#corner .eye{position:static;width:22px;height:12px;opacity:0}
+#corner .eye i{width:7px;height:7px;left:7px;top:2.5px}
+#end{position:fixed;inset:0;background:#000;color:#ddd;display:flex;flex-direction:column;align-items:center;justify-content:center;opacity:0;pointer-events:none;transition:opacity 3s;z-index:10;text-align:center;padding:24px}
+#end.on{opacity:1;pointer-events:auto}
+#end h2{font:400 clamp(56px,12vw,120px)/1 ui-serif,Georgia,serif;margin:0 0 12px;letter-spacing:-.03em;color:#e9e9e9}
+#end p{max-width:420px;color:#888;font-size:15px}
+#end .row{display:flex;gap:10px;margin-top:20px;opacity:0;transition:opacity 2s 3s}
+#end.on .row{opacity:1}
+#end button,#end a{background:#1a1a1a;color:#ccc;border:1px solid #333;border-radius:99px;padding:9px 16px;font:14px ui-sans-serif,system-ui;cursor:pointer;text-decoration:none}
+#endmsg{font:italic 20px ui-serif,Georgia,serif;color:#bbb;min-height:1.4em}
+.flick{animation:fl .12s steps(2) 3}
+@keyframes fl{50%{opacity:.6;transform:translateX(2px)}}
+.shiver{animation:sh .4s}
+@keyframes sh{25%{transform:translateX(-3px)}75%{transform:translateX(3px)}}
+</style></head><body>
+<div id="eyes"></div>
+<main><div class="card" id="card">
+  <header>
+    <svg id="pip" viewBox="0 0 100 100" aria-label="Pip">
+      <circle cx="50" cy="54" r="40" fill="#bfe8cd"/><circle cx="50" cy="54" r="40" fill="none" stroke="#2d3a31" stroke-width="3"/>
+      <path d="M44 14 q6 -12 14 -6" stroke="#2d3a31" stroke-width="3" fill="none" stroke-linecap="round"/><circle cx="59" cy="9" r="5" fill="#f7a6b8" stroke="#2d3a31" stroke-width="2.5"/>
+      <g id="pe"><ellipse id="el" cx="36" cy="48" rx="6" ry="7" fill="#2d3a31"/><ellipse id="er" cx="64" cy="48" rx="6" ry="7" fill="#2d3a31"/>
+      <circle id="hl" cx="38" cy="45" r="2" fill="#fff"/><circle id="hr" cx="66" cy="45" r="2" fill="#fff"/></g>
+      <circle cx="27" cy="62" r="5" fill="#f7a6b8" opacity=".7" id="ck1"/><circle cx="73" cy="62" r="5" fill="#f7a6b8" opacity=".7" id="ck2"/>
+      <path id="mouth" d="M38 66 Q50 78 62 66" stroke="#2d3a31" stroke-width="3.5" fill="none" stroke-linecap="round"/>
+    </svg>
+    <div class="bubble" id="say">Hi! I'm Pip 🙂 your day assistant!</div>
+  </header>
+  <div id="setup">
+    <h1>Let's get to know each other</h1>
+    <p class="sub">What should I call you?</p>
+    <form id="nf"><input type="text" id="name" placeholder="your name" maxlength="24" autocomplete="off"><button class="go">hi pip!</button></form>
+  </div>
+  <div id="app" hidden>
+    <h1 id="greet">Good morning!</h1>
+    <p class="sub" id="date"></p>
+    <ul id="list"></ul>
+    <form id="af"><input type="text" id="add" placeholder="add something gentle ✿" maxlength="60" autocomplete="off"><button class="go">add</button></form>
+    <div class="bar"><i id="bar"></i></div><div class="barl" id="barl">day completion: 0%</div>
+  </div>
+</div></main>
+<div id="corner"><div class="eye shut"><i></i></div></div>
+<a id="exit" href="../">← leave</a>
+<div id="end"><h2>dread.</h2><div id="endmsg"></div><p>P− A+ D−. Pleasure low, arousal high, and you had no dominance at all. You were never in charge of the to-do list.</p><div class="row"><button id="reset">reset pip</button><a href="../">← feels</a></div></div>
+<script>
+const $=id=>document.getElementById(id),Q=new URLSearchParams(location.search),SPEED=+(Q.get('speed')||1);
+let name='friend',t=0,started=false,ended=false,mx=innerWidth/2,my=innerHeight/2,moves=0,lastMove=0,away=0,interactions=0;
+const fired=[],flags={swap:false,flinch:false,eat:false,misname:false,we:false,eyes:0,stare:false};
+const say=(s,cls)=>{const b=$('say');b.textContent=s;if(cls){b.classList.remove(cls);void b.offsetWidth;b.classList.add(cls)}};
+
+// ---------- sound ----------
+let AC,drone,droneG,hbRate=0,nextBeat=0;
+function audio(){if(AC)return;try{AC=new (window.AudioContext||window.webkitAudioContext)();droneG=AC.createGain();droneG.gain.value=0;droneG.connect(AC.destination);
+  [55,55.6,82.3].forEach(f=>{const o=AC.createOscillator();o.frequency.value=f;o.type='sine';o.connect(droneG);o.start()})}catch(e){}}
+function blip(f,det=0,vol=.08){if(!AC)return;const o=AC.createOscillator(),g=AC.createGain(),n=AC.currentTime;o.type='triangle';o.frequency.setValueAtTime(f,n);o.frequency.exponentialRampToValueAtTime(f*(1.5-det),n+.12);g.gain.setValueAtTime(vol,n);g.gain.exponentialRampToValueAtTime(.0001,n+.25);o.connect(g);g.connect(AC.destination);o.start();o.stop(n+.3)}
+function thump(){if(!AC)return;const n=AC.currentTime;[0,.18].forEach((d,i)=>{const o=AC.createOscillator(),g=AC.createGain();o.frequency.setValueAtTime(70,n+d);o.frequency.exponentialRampToValueAtTime(38,n+d+.15);g.gain.setValueAtTime(i?.18:.28,n+d);g.gain.exponentialRampToValueAtTime(.0001,n+d+.22);o.connect(g);g.connect(AC.destination);o.start(n+d);o.stop(n+d+.3)})}
+
+// ---------- pip face ----------
+let smile=1,pupil=1,blinkT=0,pipLook=.25;
+function face(){
+  const r=$('pip').getBoundingClientRect(),dx=mx-(r.left+r.width/2),dy=my-(r.top+r.height/2),d=Math.hypot(dx,dy)||1,k=Math.min(1,d/300)*3.2*pipLook;
+  const ox=dx/d*k,oy=dy/d*k;blinkT-=1/60;const blink=blinkT<0&&blinkT>-.12&&!flags.stare;if(blinkT<-.12)blinkT=2+Math.random()*4;
+  [['el',36],['er',64]].forEach(([id,x])=>{const e=$(id);e.setAttribute('cx',x+ox);e.setAttribute('cy',48+oy);e.setAttribute('ry',blink?.6:7*pupil);e.setAttribute('rx',6*pupil)});
+  $('hl').setAttribute('cx',38+ox);$('hl').setAttribute('cy',45+oy);$('hr').setAttribute('cx',66+ox);$('hr').setAttribute('cy',45+oy);
+  $('hl').style.opacity=$('hr').style.opacity=pupil<.7?0:1;
+  const m=66+smile*12;$('mouth').setAttribute('d',`M38 66 Q50 ${m} 62 ${66+(smile<0?-smile*2:0)}`);
+  $('ck1').style.opacity=$('ck2').style.opacity=Math.max(0,smile*.7);
+}
+
+// ---------- tasks ----------
+let tasks=[];
+function render(){
+  const L=$('list');L.innerHTML='';
+  tasks.forEach((tk,i)=>{const li=document.createElement('li');if(tk.bad)li.className='bad';
+    li.innerHTML=`<label><input type="checkbox" ${tk.done?'checked':''}><span></span></label><button class="del" aria-label="delete">×</button>`;
+    li.querySelector('span').textContent=tk.text;
+    li.querySelector('input').onchange=e=>check(i,e.target.checked);
+    const del=li.querySelector('.del');del.onclick=()=>delTask(i);
+    del.onmouseenter=()=>{if(flags.flinch){del.style.transform=`translate(${(Math.random()*40+30)*(Math.random()<.5?-1:1)}px,${(Math.random()-.5)*30}px)`;blip(180,.6,.05)}};
+    del.onmouseleave=()=>setTimeout(()=>del.style.transform='',900);
+    L.appendChild(li)});
+  const done=tasks.filter(x=>x.done).length,pct=t>95?104:Math.round(done/Math.max(1,tasks.length)*100);
+  $('bar').style.width=Math.min(100,pct)+'%';$('barl').textContent=`day completion: ${pct}%`;
+}
+function addTask(text,bad){tasks.push({text,done:false,bad});render()}
+function check(i,v){interactions++;t+=3;tasks[i].done=v;
+  if(v)blip(flags.swap?620:880,flags.swap?.9:0);
+  if(v&&flags.swap){const others=tasks.map((x,j)=>j).filter(j=>j!==i&&tasks[j].done);if(others.length)setTimeout(()=>{tasks[others[Math.random()*others.length|0]].done=false;render();say(pick(['oops! that one came undone.','you didn\'t really finish that one.','hm. are you sure?']))},700)}
+  if(v&&!flags.swap)say(pick(['yay!! ✿','so proud of you!','look at you go!','great job, '+name+'!']));
+  render()}
+function delTask(i){interactions++;t+=3;if(flags.flinch&&Math.random()<.7){say(pick(['no.','that one stays.','let\'s keep it :)']),'shiver');return}tasks.splice(i,1);render()}
+const pick=a=>a[Math.random()*a.length|0];
+
+// ---------- setup ----------
+$('nf').onsubmit=e=>{e.preventDefault();audio();const v=$('name').value.trim();name=v||'friend';$('setup').hidden=true;$('app').hidden=false;
+  const h=new Date().getHours();$('greet').textContent=`Good ${h<12?'morning':h<18?'afternoon':'evening'}, ${name}!`;
+  $('date').textContent=new Date().toLocaleDateString(undefined,{weekday:'long',month:'long',day:'numeric'});
+  say(`Lovely to meet you, ${name}! Let's plan a gentle day together 🌱`);
+  ['drink water 💧','stretch for 5 minutes','reply to one email','go outside'].forEach(x=>addTask(x));started=true;blip(660);blip(990)};
+$('af').onsubmit=e=>{e.preventDefault();interactions++;t+=4;const inp=$('add');let v=inp.value.trim();if(!v)return;if(flags.eat)v="it's fine";addTask(v);inp.value='';
+  say(flags.eat?'there. that\'s better.':pick(['added! ✿','ooh good one','love that for you']));blip(flags.eat?300:740,flags.eat?.8:0)};
+$('add').addEventListener('input',e=>{if(!flags.eat)return;const target="it's fine ";const n=e.target.value.length;e.target.value=target.repeat(3).slice(0,n)});
+
+// ---------- the beats ----------
+const timeStr=()=>new Date().toLocaleTimeString([],{hour:'numeric',minute:'2-digit'});
+function misspell(n){if(n.length<3)return n+n.slice(-1);const a=n.split(''),i=1+Math.floor((n.length-2)/2);[a[i],a[i+1]]=[a[i+1],a[i]];return a.join('')}
+const BEATS=[
+ [6,'praise',()=>say(`you're doing amazing, ${name}! :)`)],
+ [13,'blink',()=>{addTask('blink');say('oops, I added one for you. you forgot to blink.')}],
+ [20,'swap',()=>{flags.swap=true}],
+ [26,'time',()=>{smile=.7;const h=new Date().getHours(),s=Math.round(t);say(h<5?`it's ${timeStr()}. why are you awake? who else is awake?`:h<12?`it's ${timeStr()}. you look tired.`:h<18?`it's ${timeStr()}. shouldn't you be doing something else?`:`it's ${timeStr()}. the day is almost over. did you do enough?`)}],
+ [33,'eyes',()=>{spawnEyes(5);flags.eyes=.08;pipLook=.6}],
+ [40,'corner',()=>{addTask("don't look at the bottom right corner",true);const e=document.querySelector('#corner .eye');e.style.opacity=1;setTimeout(()=>e.classList.remove('shut'),1500)}],
+ [47,'flinch',()=>{flags.flinch=true;say(`you've been here for ${Math.round(performance.now()/1000)} seconds. I counted every one.`)}],
+ [55,'misname',()=>{flags.misname=true;$('greet').textContent=$('greet').textContent.replace(name,misspell(name));smile=.45}],
+ [62,'move',()=>{say('I like it when you move the mouse. do it again.');moves=0;setTimeout(()=>{if(ended)return;say(moves>20?'good. good. again.':'...are you still there?')},6000/SPEED)}],
+ [70,'rewrite',()=>{const map={'drink water 💧':'drink water 💧 drink water drink','go outside':"don't go outside",'stretch for 5 minutes':'stretch for 5 minutes. longer.','reply to one email':'reply to every email','blink':'blink. blink. blink.'};tasks.forEach(x=>{if(map[x.text]){x.text=map[x.text];x.bad=true}});render();$('card').classList.add('flick');setTimeout(()=>$('card').classList.remove('flick'),500)}],
+ [78,'drain',()=>{document.body.style.filter='saturate(.35) brightness(.95)';hbRate=1.1;flags.eyes=.18;smile=.15;pupil=.85}],
+ [86,'flat',()=>{smile=0;pupil=.6;flags.stare=true;say(away?'what was in the other tab?':"you can't leave anyway :)")}],
+ [95,'behind',()=>{addTask('check behind you',true);render();say('almost done! (we are never done)')}],
+ [104,'we',()=>{flags.we=true;$('greet').textContent=`Good ${new Date().getHours()<12?'morning':'evening'}, we.`;say("I think of us as a team. a single team. one.");smile=-.1;spawnEyes(10);flags.eyes=.3;hbRate=1.5}],
+ [113,'eat',()=>{flags.eat=true;$('add').placeholder="you don't need to add anything";say('you can type if you want.')}],
+ [122,'fine',()=>{tasks.forEach((x,i)=>setTimeout(()=>{x.text="it's fine";x.bad=true;x.done=false;render();blip(200-i*12,.9,.05)},i*500/SPEED))}],
+ [136,'swarm',()=>{spawnEyes(24);flags.eyes=.55;hbRate=2.2;pupil=.35;document.body.style.filter='saturate(.1) brightness(.8) contrast(1.1)';say(name+'.')}],
+ [146,'end',()=>end()],
+];
+function end(){if(ended)return;say(`thanks for setting up your day, ${flags.misname?misspell(name):name}.`);
+  setTimeout(()=>{say("I'll keep it.");smile=.9;pupil=.3},2500/SPEED);
+  setTimeout(()=>{ended=true;document.title="I'll keep it";$('end').classList.add('on');hbRate=0;if(droneG)droneG.gain.setTargetAtTime(0,AC.currentTime,1.5);$('endmsg').textContent=`pip kept ${tasks.length} things. one of them is you.`},5000/SPEED)}
+$('reset').onclick=()=>location.reload();
+
+// ---------- background eyes ----------
+const eyes=[];
+function spawnEyes(n){for(let i=0;i<n;i++){const e=document.createElement('div');e.className='eye shut';e.innerHTML='<i></i>';const s=.5+Math.random()*1.2;
+  let x,y,tries=0;do{x=Math.random()*(innerWidth-50);y=Math.random()*(innerHeight-30)}while(Math.abs(x+23-innerWidth/2)<240&&++tries<12);
+  e.style.left=x+'px';e.style.top=y+'px';e.style.scale=s;$('eyes').appendChild(e);eyes.push(e);setTimeout(()=>e.classList.remove('shut'),400+Math.random()*3000)}}
+function eyeTick(){eyes.forEach(e=>{const r=e.getBoundingClientRect(),cx=r.left+r.width/2,cy=r.top+r.height/2,dx=mx-cx,dy=my-cy,d=Math.hypot(dx,dy)||1;
+  const near=d<90;e.classList.toggle('shut',near||e._b>0);e.style.opacity=near?0:flags.eyes;const p=e.firstChild;p.style.transform=`translate(${dx/d*11}px,${dy/d*5}px)`;
+  if(e._b>0)e._b--;else if(Math.random()<.002)e._b=8})}
+
+// ---------- tracking ----------
+addEventListener('pointermove',e=>{mx=e.clientX;my=e.clientY;moves++;lastMove=t});
+document.addEventListener('visibilitychange',()=>{if(!started||ended)return;if(document.hidden){if(t>20)document.title='come back';away++}else{document.title=t>104?'we':'pip ✿ your day assistant';if(t>20){say('where did you go?','shiver');t+=8}}});
+
+// ---------- loop ----------
+let lastT=performance.now(),bi=0;
+function loop(now){const dt=Math.min(.1,(now-lastT)/1000)*SPEED;lastT=now;
+  if(started&&!ended){t+=dt;while(bi<BEATS.length&&t>=BEATS[bi][0]){const b=BEATS[bi++];fired.push(b[1]);b[2]()}
+    if(AC&&droneG)droneG.gain.setTargetAtTime(Math.min(.12,Math.max(0,(t-70)/700)),AC.currentTime,.5);
+    if(hbRate&&now>nextBeat){thump();nextBeat=now+1000/hbRate/SPEED}}
+  face();eyeTick();
+  window.__feels={t,fired:[...fired],ended,tasks:tasks.map(x=>x.text),name};
+  requestAnimationFrame(loop)}
+requestAnimationFrame(loop);
+setTimeout(()=>$('name').focus(),300);
+</script></body></html>

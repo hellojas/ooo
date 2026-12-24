@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<title>awe — the long zoom</title>
+<style>
+html,body{margin:0;height:100%;background:#000;overflow:hidden;color:#eef;font-family:ui-serif,Georgia,serif;-webkit-user-select:none;user-select:none;touch-action:none}
+canvas{position:fixed;inset:0;width:100%;height:100%;display:block;cursor:crosshair}
+#hud{position:fixed;left:0;right:0;bottom:9vh;text-align:center;pointer-events:none;padding:0 20px}
+#scale{font:300 clamp(28px,6vw,64px)/1 ui-serif,Georgia,serif;letter-spacing:-.02em;opacity:.92;text-shadow:0 0 24px #88f8}
+#scale sup{font-size:.5em}
+#cap{margin-top:14px;font:italic 400 clamp(15px,2.4vw,22px)/1.35 ui-serif,Georgia,serif;opacity:0;transition:opacity 1.2s;max-width:640px;margin-left:auto;margin-right:auto;min-height:2.8em}
+#hint{position:fixed;top:42%;left:0;right:0;text-align:center;font:400 15px ui-sans-serif,system-ui;letter-spacing:.35em;text-transform:uppercase;opacity:.7;animation:p 2.4s ease-in-out infinite;pointer-events:none;transition:opacity 1.5s}
+@keyframes p{50%{opacity:.25}}
+.ui{position:fixed;top:14px;font:12px ui-sans-serif,system-ui;letter-spacing:.08em;color:#aab;background:#ffffff10;border:1px solid #ffffff22;border-radius:99px;padding:7px 13px;text-decoration:none;cursor:pointer;z-index:2}
+.ui:hover{background:#ffffff22;color:#fff}
+#back{left:14px}#home{right:14px}#inb{right:96px}
+</style></head><body>
+<canvas id="c"></canvas>
+<a class="ui" id="back" href="../">← feels</a>
+<button class="ui" id="home" title="Go home (H)">⟲ home</button>
+<button class="ui" id="inb" title="Hold to fall inward (↓)">hold: in</button>
+<div id="hint">hold anywhere</div>
+<div id="hud"><div id="scale">10<sup>0</sup> m</div><div id="cap"></div></div>
+<script>
+const cv=document.getElementById('c'),cx=cv.getContext('2d'),$=id=>document.getElementById(id);
+const speed=+(new URLSearchParams(location.search).get('speed')||1);
+let W,H,R,dpr;
+function size(){dpr=Math.min(devicePixelRatio||1,2);W=innerWidth;H=innerHeight;R=Math.min(W,H)/2;cv.width=W*dpr;cv.height=H*dpr;cx.setTransform(dpr,0,0,dpr,0,0);cx.fillStyle='#000';cx.fillRect(0,0,W,H)}
+size();addEventListener('resize',size);
+
+// ---------- world: infinite self-similar layers ----------
+function rng(s){return()=>{s|=0;s=s+0x6D2B79F5|0;let t=Math.imul(s^s>>>15,1|s);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+const cache=new Map();
+function layer(k){
+  if(cache.has(k))return cache.get(k);
+  const r=rng(k*9973+12345),kind=((k%5)+5)%5,N=kind===4?260:520,pts=[];
+  const hue=(k*47%360+360)%360,arms=2+Math.floor(r()*4),tw=1+r()*3,spin=(r()-.5)*.08;
+  const clumps=[...Array(7)].map(()=>[ (r()*.9+.2)*Math.cos(r()*7), (r()*.9+.2)*Math.sin(r()*7)].map(v=>v*(r()<.5?1:.8)));
+  for(let i=0;i<N;i++){
+    let x,y,rad;
+    if(kind===0){ // spiral galaxy
+      const a=r()*arms|0,t=Math.pow(r(),.7),th=a/arms*Math.PI*2+t*tw*Math.PI+ (r()-.5)*.5;rad=.13+t*1.05;x=Math.cos(th)*rad;y=Math.sin(th)*rad;
+    }else if(kind===1){ // orbit rings
+      const ring=1+(r()*6|0);rad=.12+ring*.16+(r()-.5)*.012;const th=r()*Math.PI*2;x=Math.cos(th)*rad;y=Math.sin(th)*rad*.92;
+    }else if(kind===2){ // clumps
+      const c=clumps[r()*clumps.length|0],g=()=>(r()+r()+r()-1.5)*.17;x=c[0]+g();y=c[1]+g();
+    }else if(kind===3){ // shell / bubble
+      const th=r()*Math.PI*2,ph=Math.acos(2*r()-1);rad=.25+Math.pow(r(),.3)*.85;x=Math.sin(ph)*Math.cos(th)*rad;y=Math.sin(ph)*Math.sin(th)*rad;
+    }else{ // cosmic web filaments
+      const a=clumps[r()*7|0],b=clumps[r()*7|0],t=r(),j=()=>(r()-.5)*.05;x=a[0]+(b[0]-a[0])*t+j();y=a[1]+(b[1]-a[1])*t+j();
+    }
+    const d=Math.hypot(x,y);if(d<.12){x*=.12/d*1.2;y*=.12/d*1.2}
+    pts.push(x,y,.5+r()*1.6,(hue+(r()-.5)*50+360)%360,r()*6.28);
+  }
+  const L={pts,spin,kind};cache.set(k,L);
+  if(cache.size>12)for(const key of cache.keys()){if(Math.abs(key-k)>6)cache.delete(key)}
+  return L;
+}
+
+// ---------- captions ----------
+const CAPS={'-10':'an atom. almost entirely nothing.','-8':'a strand of your DNA, coiled like a phone cord','-6':'a bacterium, having a whole afternoon','-4':'the width of a hair','-2':'a grain of sand. hold on.','0':'you. roughly.','1':'the room you are in','2':'your block','3':'your neighborhood, lit up','4':'the whole city, breathing','5':'the coastline','6':'the continent','7':'the earth. a blue marble with a thin skin of weather.','8':'the moon, swinging by','9':'the moon\'s orbit. a hula hoop.','10':'the sun, close enough to burn','11':'the inner planets, small and loyal','12':'jupiter, the big guy','13':'the whole solar system. all of it. everyone you know is inside this dot.','14':'the solar wind gives up here','15':'the oort cloud. a trillion frozen snowballs.','16':'one light-year. light leaving you now gets here next year.','17':'the nearest stars, strangers at a party','18':'the stellar neighborhood','19':'a star nursery, glowing pink','20':'the milky way\'s disc','21':'the milky way. four hundred billion suns. you are in one arm, near the edge.','22':'andromeda, coming to say hello (in 4 billion years)','23':'the local group. a small town of galaxies.','24':'a supercluster. galaxies strung like dew on a web.','25':'the cosmic web. the shape of everything.','26':'the observable universe. this is as far as light has had time to travel.','27':'past the edge. it keeps going.','28':'nobody has a name for this.','30':'you are still in the middle. you always are.','33':'this is a lot of meters.','40':'there are no more fun facts. only scale.','50':'the numbers are just numbers now.','60':'it does not feel like falling anymore. it feels like floating.','80':'there are fewer atoms in the universe than this many meters.','100':'a googol meters. you\'re doing great.','120':'hello?','150':'it was never going to stop. that was the point.','200':'two hundred zeros. one of them is you.','300':'still here. still the middle.','500':'okay you can let go now. or don\'t.','1000':'10 to the thousand. the void says hi.'};
+const capKeys=Object.keys(CAPS).map(Number).sort((a,b)=>a-b);
+function captionFor(z){let c='';for(const k of capKeys)if(z>=k-.35)c=CAPS[k];else break;return c}
+
+// ---------- audio: endless descending shepard tone + wind ----------
+let AC,osc=[],master,wind,windG,started=false;
+function startAudio(){
+  if(started)return;started=true;
+  try{
+    AC=new (window.AudioContext||window.webkitAudioContext)();
+    master=AC.createGain();master.gain.value=0;master.connect(AC.destination);
+    master.gain.linearRampToValueAtTime(.32,AC.currentTime+3);
+    // cheap reverb: feedback delays
+    const verbIn=AC.createGain();verbIn.gain.value=.5;
+    [0.37,0.53,0.71].forEach((t,i)=>{const d=AC.createDelay(2);d.delayTime.value=t;const fb=AC.createGain();fb.gain.value=.55;const lp=AC.createBiquadFilter();lp.type='lowpass';lp.frequency.value=1800-i*400;verbIn.connect(d);d.connect(lp);lp.connect(fb);fb.connect(d);lp.connect(master)});
+    const lp=AC.createBiquadFilter();lp.type='lowpass';lp.frequency.value=2200;lp.connect(master);lp.connect(verbIn);
+    for(let i=0;i<9;i++){const o=AC.createOscillator();o.type=i%2?'sine':'triangle';const g=AC.createGain();g.gain.value=0;o.connect(g);g.connect(lp);o.start();osc.push([o,g])}
+    // fifth layer for a chord shimmer
+    for(let i=0;i<9;i++){const o=AC.createOscillator();o.type='sine';const g=AC.createGain();g.gain.value=0;o.connect(g);g.connect(lp);o.start();osc.push([o,g,1.5])}
+    const n=AC.createBuffer(1,AC.sampleRate*2,AC.sampleRate),d=n.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;
+    wind=AC.createBufferSource();wind.buffer=n;wind.loop=true;const bp=AC.createBiquadFilter();bp.type='bandpass';bp.frequency.value=500;bp.Q.value=.7;windG=AC.createGain();windG.gain.value=0;wind.connect(bp);bp.connect(windG);windG.connect(master);wind.start();wind.bp=bp;
+  }catch(e){}
+}
+function updAudio(z,v){
+  if(!AC)return;const t=AC.currentTime,ph=((-z*.5)%1+1)%1;
+  osc.forEach(([o,g,mul],i)=>{const idx=i%9,f=27.5*Math.pow(2,idx+ph)*(mul||1),l=Math.log2(f/220);const a=Math.exp(-l*l/2.2)*(mul?.035:.07);o.frequency.setTargetAtTime(f,t,.05);g.gain.setTargetAtTime(a,t,.08)});
+  const s=Math.min(1,Math.abs(v)/3);windG.gain.setTargetAtTime(s*s*.5,t,.15);wind.bp.frequency.setTargetAtTime(300+s*1400,t,.2);
+}
+
+// ---------- input ----------
+let z=0,v=0,holdOut=false,holdIn=false,holdT=0,homing=false,touched=false;
+const hint=$('hint');
+function begin(){startAudio();if(AC&&AC.state==='suspended')AC.resume();if(!touched){touched=true;hint.style.animation='none';hint.style.opacity=0}}
+cv.addEventListener('pointerdown',e=>{begin();holdOut=true;homing=false;holdT=0});
+addEventListener('pointerup',()=>{holdOut=false;holdIn=false});
+addEventListener('pointercancel',()=>{holdOut=false;holdIn=false});
+cv.addEventListener('wheel',e=>{begin();homing=false;v+=Math.sign(e.deltaY)*Math.min(1.2,Math.abs(e.deltaY)/120)*.6;e.preventDefault()},{passive:false});
+addEventListener('keydown',e=>{if(e.repeat)return;begin();if(e.key===' '||e.key==='ArrowUp'){holdOut=true;holdT=0;homing=false;e.preventDefault()}if(e.key==='ArrowDown'){holdIn=true;holdT=0;homing=false}if(e.key==='h'||e.key==='H')goHome()});
+addEventListener('keyup',e=>{if(e.key===' '||e.key==='ArrowUp')holdOut=false;if(e.key==='ArrowDown')holdIn=false});
+function goHome(){begin();homing=true}
+$('home').onclick=goHome;
+const ib=$('inb');ib.addEventListener('pointerdown',e=>{e.stopPropagation();begin();holdIn=true;holdT=0;homing=false});
+
+// ---------- render ----------
+let last=performance.now(),T=0,capShown='';
+function frame(now){
+  const dt=Math.min(.05,(now-last)/1000)*speed;last=now;T+=dt;
+  if(holdOut||holdIn){holdT+=dt;const cap=z<26.5?2.2:7,target=(holdOut?1:-1)*Math.min(cap,.25+holdT*holdT*.07);v+=(target-v)*Math.min(1,dt*2.2)}
+  else if(homing){const target=-Math.max(.5,Math.min(30,Math.abs(z)*1.6))*Math.sign(z);v+=(target-v)*Math.min(1,dt*4);if(Math.abs(z)<.03){z=0;v=0;homing=false}}
+  else v*=Math.pow(.25,dt);
+  z+=v*dt;if(z<-10.5){z=-10.5;v=Math.max(0,v)}
+  if(homing&&Math.sign(z)!==Math.sign(z-v*dt)&&z!==0){z=0;v=0;homing=false}
+
+  // trails
+  cx.globalCompositeOperation='source-over';cx.fillStyle=`rgba(0,0,${4+Math.min(10,Math.abs(v)*3)},${.28+Math.min(.5,Math.abs(v)*.03)})`;cx.fillRect(0,0,W,H);
+  cx.globalCompositeOperation='lighter';
+  const cxp=W/2,cyp=H/2,kz=Math.floor(z);
+  for(let k=kz-1;k<=kz+2;k++){
+    const d=z-k; // 0 => layer fills screen; >1 => shrunk into center
+    let a=Math.min(1,Math.max(0,(d+1.1)/0.9))*Math.min(1,Math.max(0,(1.6-d)/0.9));
+    if(a<=0.01)continue;
+    const L=layer(k),s=Math.pow(10,-d)*R,rot=T*L.spin*(1+.3*Math.sin(k)),cr=Math.cos(rot),sr=Math.sin(rot),p=L.pts;
+    const pr=Math.max(.35,Math.min(5,s*.0045));
+    for(let i=0;i<p.length;i+=5){
+      const x0=p[i],y0=p[i+1],x=cxp+(x0*cr-y0*sr)*s,y=cyp+(x0*sr+y0*cr)*s;
+      if(x<-20||y<-20||x>W+20||y>H+20)continue;
+      const tw=.65+.35*Math.sin(T*2+p[i+4]),r=pr*p[i+2];
+      cx.fillStyle=`hsla(${p[i+3]},80%,${62+tw*18}%,${a*tw*.85})`;
+      if(r<1.2)cx.fillRect(x-r,y-r,r*2,r*2);else{cx.beginPath();cx.arc(x,y,r,0,6.283);cx.fill()}
+    }
+    // soft glow of the collapsed layer at the core
+    if(d>.6){const g=cx.createRadialGradient(cxp,cyp,0,cxp,cyp,Math.max(2,s*.5));g.addColorStop(0,`hsla(${(k*47%360+360)%360},90%,75%,${.25*a})`);g.addColorStop(1,'rgba(0,0,0,0)');cx.fillStyle=g;cx.beginPath();cx.arc(cxp,cyp,Math.max(2,s*.5),0,6.283);cx.fill()}
+  }
+  // you are here
+  cx.globalCompositeOperation='source-over';
+  const pulse=2+Math.sin(T*3)*.8;cx.fillStyle='#bff';cx.beginPath();cx.arc(cxp,cyp,pulse,0,6.283);cx.fill();
+  const youA=Math.max(0,1-Math.abs(z)/1.5);
+  if(youA>0){cx.fillStyle=`rgba(190,255,255,${youA*.8})`;cx.font='italic 14px ui-serif,Georgia,serif';cx.textAlign='left';cx.fillText('you',cxp+9,cyp-7)}
+
+  // hud
+  const e=Math.round(z);$('scale').innerHTML=`10<sup>${e}</sup> m`;
+  const c=captionFor(z);if(c!==capShown){capShown=c;const el=$('cap');el.style.opacity=0;clearTimeout(el._t);el._t=setTimeout(()=>{el.textContent=capShown;el.style.opacity=.9},450)}
+  updAudio(z,v);
+  window.__feels={z,v,caption:capShown,layers:cache.size,audio:!!AC};
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+setTimeout(()=>{$('cap').textContent=CAPS[0];$('cap').style.opacity=.9;capShown=CAPS[0]},600);
+</script></body></html>
