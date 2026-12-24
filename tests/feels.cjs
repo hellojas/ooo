@@ -16,7 +16,13 @@ const shot=async(p,n)=>{if(SHOTS)await p.screenshot({path:path.join(SHOTS,n+'.pn
 const noErr=p=>{if(p.errs.length)throw new Error(p.errs.join(' | '))};
 
 // hub
-await step('hub: six cards link out',async()=>{const p=await page();await p.goto(U(''));const hrefs=await p.$$eval('a.card',as=>as.map(a=>a.getAttribute('href')));if(hrefs.length!==6)throw new Error('cards: '+hrefs.length);if((await p.locator('.list span').count())<80)throw new Error('emotion list short');await shot(p,'hub');noErr(p);await p.context().close()});
+await step('hub: cards with reveal buttons',async()=>{const p=await page();await p.goto(U(''));
+  // initial: 3 visible cards
+  let visible=await p.$$eval('a.card',as=>as.filter(a=>a.offsetParent!==null).map(a=>a.getAttribute('href')));
+  if(visible.length!==3)throw new Error('initial visible: '+visible.length);
+  await p.click('#more');await p.waitForTimeout(300);await p.click('#more2');await p.waitForTimeout(300);
+  const hrefs=await p.$$eval('a.card',as=>as.map(a=>a.getAttribute('href')));if(hrefs.length!==9)throw new Error('cards: '+hrefs.length);
+  if((await p.locator('.list span').count())<80)throw new Error('emotion list short');await shot(p,'hub');noErr(p);await p.context().close()});
 
 // awe
 await step('awe: hold zooms out, captions advance, home returns',async()=>{const p=await page();await p.goto(U('awe/?speed=4'));await p.waitForTimeout(800);
@@ -106,9 +112,50 @@ await step('tender: creature climbs when cursor is near and still',async()=>{con
   if(!s.summit&&s.hillIdx===0)throw new Error('never summited');
   await shot(p,'tender-summit');noErr(p);await p.context().close()});
 
-// hub updated
-await step('hub: six cards link out',async()=>{const p=await page();await p.goto(U(''));const hrefs=await p.$$eval('a.card',as=>as.map(a=>a.getAttribute('href')));if(hrefs.length!==6)throw new Error('cards: '+hrefs.length);
-  if(!hrefs.includes('nostalgia/')||!hrefs.includes('rage/')||!hrefs.includes('tender/'))throw new Error(hrefs);
-  if((await p.locator('.list span.pick').count())!==6)throw new Error('picks not 6');await shot(p,'hub2');noErr(p);await p.context().close()});
+// serenity
+await step('serenity: rake lines and stones work',async()=>{const p=await page();await p.goto(U('serenity/?speed=4'));await p.waitForTimeout(1200);await p.mouse.click(640,400);
+  await p.waitForTimeout(300);
+  // rake: drag across the garden
+  await p.mouse.move(300,350);await p.mouse.down();await p.mouse.move(500,370,{steps:20});await p.mouse.move(700,350,{steps:20});await p.mouse.up();
+  await p.waitForTimeout(500);let s=await F(p);
+  if(!s)throw new Error('__feels not set');
+  if(!s.rakeLines&&s.rakeLines!==0)throw new Error('missing rakeLines: '+JSON.stringify(s));
+  if(s.rakeLines<1)throw new Error('no rake lines: '+s.rakeLines);
+  // stone: double-click
+  await p.mouse.dblclick(500,400);await p.waitForTimeout(500);s=await F(p);
+  if(s.stones<1)throw new Error('no stones: '+s.stones);
+  await shot(p,'serenity-raked');log.push(`     rakes=${s.rakeLines} stones=${s.stones}`);noErr(p);await p.context().close()});
+
+// envy
+await step('envy: scroll feed, like posts, glitch phase',async()=>{const p=await page();await p.goto(U('envy/?speed=4'));await p.waitForTimeout(800);
+  let s=await F(p);if(s.scrolled!==0)throw new Error('scrolled init '+s.scrolled);
+  for(let i=0;i<10;i++){await p.mouse.wheel(0,400);await p.waitForTimeout(200)}
+  s=await F(p);if(s.scrolled<3)throw new Error('scrolled only '+s.scrolled);
+  const hearts=p.locator('.heart-btn');const count=await hearts.count();
+  if(count>0){await hearts.first().click();await p.waitForTimeout(200);s=await F(p);if(s.liked<1)throw new Error('like not tracked')}
+  await shot(p,'envy-mid');
+  for(let i=0;i<30;i++){await p.mouse.wheel(0,600);await p.waitForTimeout(100)}
+  s=await F(p);log.push(`     scrolled=${s.scrolled} liked=${s.liked} glitching=${s.glitching}`);
+  await shot(p,'envy-glitch');noErr(p);await p.context().close()});
+
+// vertigo
+await step('vertigo: scrolling descends through phases',async()=>{const p=await page();await p.goto(U('vertigo/?speed=8'));await p.waitForTimeout(1200);
+  let s=await F(p);if(!s)throw new Error('__feels not set');
+  if(s.phase!=='start')throw new Error('initial phase: '+s.phase);
+  await shot(p,'vertigo-early');
+  // scroll down through floors
+  for(let i=0;i<30;i++){await p.mouse.wheel(0,300);await p.waitForTimeout(150)}
+  s=await F(p);log.push(`     phase=${s.phase} depth=${s.depth.toFixed(1)} floor=${s.floorF}`);
+  await shot(p,'vertigo-mid');
+  if(s.phase==='start')throw new Error('still in start phase after scrolling');
+  if(s.depth<2)throw new Error('depth too low: '+s.depth);
+  noErr(p);await p.context().close()});
+
+// hub: verify new emotions link correctly
+await step('hub: new emotions reachable after reveal',async()=>{const p=await page();await p.goto(U(''));
+  await p.click('#more');await p.waitForTimeout(300);await p.click('#more2');await p.waitForTimeout(300);
+  const hrefs=await p.$$eval('a.card',as=>as.map(a=>a.getAttribute('href')));
+  if(!hrefs.includes('serenity/')||!hrefs.includes('envy/')||!hrefs.includes('vertigo/'))throw new Error('missing: '+hrefs);
+  if((await p.locator('.list span.pick').count())!==9)throw new Error('picks not 9');await shot(p,'hub2');noErr(p);await p.context().close()});
 
 console.log(log.join('\n'));console.log(fails?`\n${fails} FAILED`:'\nall passed');await b.close();srv.close();process.exit(fails?1:0)})().catch(e=>{console.log('HARNESS',e);process.exit(1)});

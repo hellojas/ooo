@@ -1,0 +1,323 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<title>down</title>
+<style>
+:root{color-scheme:dark}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;overflow:hidden;background:#08080f;-webkit-user-select:none;user-select:none}
+canvas{position:fixed;inset:0;width:100%;height:100%}
+#back{position:fixed;left:14px;top:14px;font:600 12px system-ui;color:#ffffff33;text-decoration:none;z-index:3}
+#depth{position:fixed;right:16px;top:50%;transform:translateY(-50%);writing-mode:vertical-lr;font:300 11px/1 ui-monospace,'SF Mono',monospace;color:#ffffff22;z-index:2;letter-spacing:3px}
+#msg{position:fixed;left:0;right:0;bottom:6vh;text-align:center;font:italic 300 15px/1.5 ui-serif,Georgia,serif;color:#ffffff00;pointer-events:none;z-index:2;transition:color 3s}
+</style></head><body>
+<canvas id="c"></canvas>
+<a id="back" href="../">← feels</a>
+<div id="depth"></div>
+<div id="msg"></div>
+<script>
+const cv=document.getElementById('c'),cx=cv.getContext('2d');
+const speed=+(new URLSearchParams(location.search).get('speed')||1);
+let W,H,dpr;
+
+function resize(){
+  dpr=Math.min(devicePixelRatio||1,2);
+  W=innerWidth;H=innerHeight;
+  cv.width=W*dpr;cv.height=H*dpr;
+  cx.setTransform(dpr,0,0,dpr,0,0);
+}
+resize();addEventListener('resize',resize);
+
+let totalDepth=0,scrollY=0,mx=W/2,my=H/2;
+let lastTime=performance.now(),T=0;
+let wheelAcc=0;
+
+addEventListener('wheel',e=>{e.preventDefault();wheelAcc+=e.deltaY*.01*speed},{passive:false});
+cv.addEventListener('mousemove',e=>{mx=e.clientX;my=e.clientY});
+cv.addEventListener('touchmove',e=>{mx=e.touches[0].clientX;my=e.touches[0].clientY},{passive:true});
+cv.addEventListener('click',()=>ensureAudio());
+cv.addEventListener('touchstart',()=>ensureAudio(),{passive:true});
+
+// seeded rng
+let seed=1;
+function rng(){seed=(seed*16807)%2147483647;return seed/2147483647}
+function srng(s){seed=Math.abs(s*7919+31)||1}
+
+// isometric helpers
+const ISO_A=Math.PI/6;
+function isoX(x,y,z){return x*Math.cos(ISO_A)-y*Math.cos(ISO_A)}
+function isoY(x,y,z){return x*Math.sin(ISO_A)+y*Math.sin(ISO_A)-z}
+
+// generate a floor's geometry as line segments
+function genFloor(idx){
+  srng(idx);
+  const lines=[];
+  const hue=(idx*37+180)%360;
+  const col=`hsl(${hue},60%,55%)`;
+  const colDim=`hsl(${hue},40%,35%)`;
+  const colGlow=`hsl(${hue},80%,70%)`;
+  
+  // staircase
+  const steps=7+Math.floor(rng()*5);
+  const dir=rng()>.5?1:-1;
+  const ox=(rng()-.5)*120;
+  const oy=(rng()-.5)*40;
+  for(let i=0;i<steps;i++){
+    const x1=ox+i*22*dir,z1=i*12;
+    const x2=x1+22*dir,z2=z1+12;
+    const w=20;
+    // step top
+    lines.push({x1:isoX(x1,-w,z1),y1:isoY(x1,-w,z1)+oy,x2:isoX(x2,-w,z1),y2:isoY(x2,-w,z1)+oy,c:col});
+    lines.push({x1:isoX(x2,-w,z1),y1:isoY(x2,-w,z1)+oy,x2:isoX(x2,w,z1),y2:isoY(x2,w,z1)+oy,c:col});
+    lines.push({x1:isoX(x2,w,z1),y1:isoY(x2,w,z1)+oy,x2:isoX(x1,w,z1),y2:isoY(x1,w,z1)+oy,c:colDim});
+    lines.push({x1:isoX(x1,w,z1),y1:isoY(x1,w,z1)+oy,x2:isoX(x1,-w,z1),y2:isoY(x1,-w,z1)+oy,c:colDim});
+    // step riser
+    lines.push({x1:isoX(x2,-w,z1),y1:isoY(x2,-w,z1)+oy,x2:isoX(x2,-w,z2),y2:isoY(x2,-w,z2)+oy,c:col});
+    lines.push({x1:isoX(x2,w,z1),y1:isoY(x2,w,z1)+oy,x2:isoX(x2,w,z2),y2:isoY(x2,w,z2)+oy,c:colDim});
+  }
+  
+  // impossible loop — last step connects back to first (Escher style)
+  if(steps>4){
+    const lx=ox+(steps-1)*22*dir,lz=(steps-1)*12;
+    const fx=ox,fz=0;
+    lines.push({x1:isoX(lx+22*dir,0,lz)+oy,y1:isoY(lx+22*dir,0,lz)+oy,x2:isoX(fx,0,fz)+oy,y2:isoY(fx,0,fz)+oy,c:colGlow,glow:true});
+  }
+  
+  // floating platform
+  const px=(rng()-.5)*200,py=(rng()-.5)*60;
+  const pw=40+rng()*60,pd=20+rng()*20;
+  lines.push({x1:isoX(px,-pd/2,0),y1:isoY(px,-pd/2,0)+py,x2:isoX(px+pw,-pd/2,0),y2:isoY(px+pw,-pd/2,0)+py,c:colDim});
+  lines.push({x1:isoX(px+pw,-pd/2,0),y1:isoY(px+pw,-pd/2,0)+py,x2:isoX(px+pw,pd/2,0),y2:isoY(px+pw,pd/2,0)+py,c:colDim});
+  lines.push({x1:isoX(px+pw,pd/2,0),y1:isoY(px+pw,pd/2,0)+py,x2:isoX(px,pd/2,0),y2:isoY(px,pd/2,0)+py,c:col});
+  lines.push({x1:isoX(px,pd/2,0),y1:isoY(px,pd/2,0)+py,x2:isoX(px,-pd/2,0),y2:isoY(px,-pd/2,0)+py,c:col});
+  
+  // penrose triangle
+  if(rng()>.35){
+    const ptx=(rng()-.5)*150,pty=(rng()-.5)*50;
+    const psz=25+rng()*30;
+    for(let i=0;i<3;i++){
+      const a1=i*Math.PI*2/3-Math.PI/2;
+      const a2=(i+1)%3*Math.PI*2/3-Math.PI/2;
+      lines.push({
+        x1:Math.cos(a1)*psz+ptx,y1:Math.sin(a1)*psz+pty,
+        x2:Math.cos(a2)*psz+ptx,y2:Math.sin(a2)*psz+pty,
+        c:colGlow,w:3
+      });
+    }
+    // inner offset triangle (makes it "impossible")
+    const off=psz*.25;
+    for(let i=0;i<3;i++){
+      const a1=i*Math.PI*2/3-Math.PI/2;
+      const a2=(i+1)%3*Math.PI*2/3-Math.PI/2;
+      lines.push({
+        x1:Math.cos(a1)*psz*.5+ptx+Math.cos(a1+Math.PI/2)*off,
+        y1:Math.sin(a1)*psz*.5+pty+Math.sin(a1+Math.PI/2)*off,
+        x2:Math.cos(a2)*psz+ptx,y2:Math.sin(a2)*psz+pty,
+        c:col,w:1.5
+      });
+    }
+  }
+  
+  return{lines,hue,idx};
+}
+
+const FLOOR_H=200;
+let floors=[];
+let floorF=0;
+
+function ensureFloors(){
+  const lo=Math.floor(floorF)-2,hi=Math.floor(floorF)+5;
+  floors=floors.filter(f=>f.idx>=lo&&f.idx<=hi);
+  for(let i=lo;i<=hi;i++){
+    if(!floors.find(f=>f.idx===i))floors.push(genFloor(i));
+  }
+}
+
+// messages
+const msgs=[
+  {at:0,text:'scroll down.'},
+  {at:3,text:'the stairs go somewhere.'},
+  {at:8,text:'the geometry doesn\'t add up.'},
+  {at:15,text:'you\'ve been here before.'},
+  {at:25,text:'floors that shouldn\'t connect do.'},
+  {at:40,text:'you can\'t tell if you\'re ascending or descending.'},
+  {at:60,text:'the walls remember a different layout.'},
+  {at:85,text:'there is no bottom floor.'},
+  {at:120,text:'you\'re not descending. you\'re arriving.'},
+  {at:170,text:'the building was always inside you.'},
+];
+let msgIdx=0,msgTimer=0;
+function showMsg(text){
+  document.getElementById('msg').textContent=text;
+  document.getElementById('msg').style.color='#ffffffaa';
+  msgTimer=5/speed;
+}
+
+// audio
+const AC=new(window.AudioContext||window.webkitAudioContext)({sampleRate:44100});
+let audioStarted=false;
+function ensureAudio(){
+  if(audioStarted)return;audioStarted=true;
+  if(AC.state==='suspended')AC.resume();
+  // deep rumble
+  const buf=AC.createBuffer(2,AC.sampleRate*4,AC.sampleRate);
+  for(let ch=0;ch<2;ch++){
+    const d=buf.getChannelData(ch);
+    for(let i=0;i<d.length;i++){
+      const t=i/AC.sampleRate;
+      d[i]=(Math.sin(t*40*Math.PI*2)*.4+Math.sin(t*41*Math.PI*2)*.3)*.08;
+      d[i]+=Math.sin(t*80*Math.PI*2+(ch?.4:0))*.03;
+      d[i]+=Math.sin(t*120.5*Math.PI*2)*.02;
+    }
+  }
+  const src=AC.createBufferSource();src.buffer=buf;src.loop=true;
+  const g=AC.createGain();g.gain.value=.2;
+  src.connect(g);g.connect(AC.destination);src.start();
+  // shepard tone oscillators
+  [65.41,130.81,261.63,523.25,1046.5].forEach(f=>{
+    const osc=AC.createOscillator(),gn=AC.createGain();
+    osc.type='sine';osc.frequency.value=f;gn.gain.value=0;
+    osc.connect(gn);gn.connect(AC.destination);osc.start();
+    shepardOscs.push({osc,gain:gn,phase:Math.log2(f/65.41)});
+  });
+}
+let shepardOscs=[];
+function updateShepard(rate){
+  if(!shepardOscs.length)return;
+  const r=Math.min(Math.abs(rate),2)*.02;
+  const range=Math.log2(1046.5/65.41);
+  shepardOscs.forEach(s=>{
+    s.phase-=r*speed;
+    if(s.phase<0)s.phase+=range;if(s.phase>range)s.phase-=range;
+    s.osc.frequency.setTargetAtTime(65.41*Math.pow(2,s.phase),AC.currentTime,.05);
+    const norm=s.phase/range;
+    const vol=Math.exp(-Math.pow((norm-.5)*4,2))*.06*Math.min(r*15,1);
+    s.gain.gain.setTargetAtTime(vol,AC.currentTime,.05);
+  });
+}
+
+function frame(now){
+  const raw=(now-lastTime)/1000;
+  const dt=Math.min(raw,.05)*speed;
+  lastTime=now;T+=dt;
+
+  ensureAudio();
+
+  // descent
+  const scroll=wheelAcc*.7;
+  wheelAcc*=.82;
+  floorF+=scroll*dt*2;
+  if(scroll>0)totalDepth+=scroll*dt*2;
+  floorF+=.1*dt;totalDepth+=.1*dt;
+
+  ensureFloors();
+
+  // messages
+  if(msgIdx<msgs.length&&totalDepth>=msgs[msgIdx].at){showMsg(msgs[msgIdx].text);msgIdx++}
+  if(msgTimer>0){msgTimer-=dt;if(msgTimer<=0)document.getElementById('msg').style.color='#ffffff00'}
+
+  // depth label
+  document.getElementById('depth').textContent='FLOOR \u2212'+Math.floor(totalDepth*10);
+
+  updateShepard(scroll+.1);
+
+  // draw
+  cx.clearRect(0,0,W,H);
+
+  // background
+  const bgHue=(totalDepth*3)%360;
+  cx.fillStyle=`hsl(${bgHue},8%,5%)`;
+  cx.fillRect(0,0,W,H);
+
+  // subtle radial glow at center
+  const rg=cx.createRadialGradient(W/2,H/2,0,W/2,H/2,H*.6);
+  rg.addColorStop(0,`hsla(${bgHue},30%,15%,.15)`);
+  rg.addColorStop(1,'transparent');
+  cx.fillStyle=rg;cx.fillRect(0,0,W,H);
+
+  // world transform — slight tilt from mouse
+  const tilt=(mx/W-.5)*.02;
+  cx.save();
+  cx.translate(W/2,H/2);
+  cx.rotate(Math.sin(T*.12)*.006+tilt);
+  const sc=1+Math.sin(T*.3)*.002;
+  cx.scale(sc,sc);
+  cx.translate(-W/2,-H/2);
+
+  // dotted vertical guide line
+  cx.setLineDash([2,6]);
+  cx.strokeStyle='#ffffff08';cx.lineWidth=1;
+  cx.beginPath();cx.moveTo(W/2,0);cx.lineTo(W/2,H);cx.stroke();
+  cx.setLineDash([]);
+
+  // draw floors
+  for(const f of floors){
+    const yCenter=H/2+(f.idx-floorF)*FLOOR_H;
+    if(yCenter<-FLOOR_H||yCenter>H+FLOOR_H)continue;
+    const dist=Math.abs(f.idx-floorF);
+    const alpha=Math.max(0,1-dist*.2);
+
+    // floor number ghost
+    cx.globalAlpha=alpha*.08;
+    cx.font='bold 100px ui-monospace,monospace';
+    cx.textAlign='center';cx.textBaseline='middle';
+    cx.fillStyle='#fff';
+    cx.fillText(Math.abs(f.idx),W/2,yCenter);
+
+    // draw lines
+    cx.globalAlpha=alpha;
+    for(const L of f.lines){
+      cx.beginPath();
+      cx.moveTo(W/2+L.x1,yCenter+L.y1);
+      cx.lineTo(W/2+L.x2,yCenter+L.y2);
+      cx.strokeStyle=L.c;
+      cx.lineWidth=L.w||1.5;
+      if(L.glow){
+        cx.shadowColor=L.c;cx.shadowBlur=8;
+      }
+      cx.stroke();
+      cx.shadowBlur=0;
+    }
+    cx.globalAlpha=1;
+  }
+
+  // vignette
+  const vig=cx.createRadialGradient(W/2,H/2,H*.15,W/2,H/2,H*.75);
+  vig.addColorStop(0,'transparent');vig.addColorStop(1,'rgba(0,0,0,.55)');
+  cx.fillStyle=vig;cx.fillRect(0,0,W,H);
+
+  // disorientation effects
+  if(totalDepth>30){
+    cx.globalAlpha=.025;cx.fillStyle='#000';
+    for(let y=0;y<H;y+=2)cx.fillRect(0,y,W,1);
+    cx.globalAlpha=1;
+  }
+  if(totalDepth>60){
+    const f=Math.sin(T*2.5)*.5+.5;
+    if(f>.96){
+      cx.globalAlpha=.015;cx.globalCompositeOperation='screen';
+      cx.fillStyle='#f00';cx.fillRect(3,0,W,H);
+      cx.fillStyle='#0af';cx.fillRect(-3,0,W,H);
+      cx.globalCompositeOperation='source-over';cx.globalAlpha=1;
+    }
+  }
+  if(totalDepth>100&&Math.random()<.003*speed){
+    cx.drawImage(cv,Math.round(Math.random()*6-3),Math.round(Math.random()*4-2));
+  }
+
+  cx.restore();
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+
+window.__feels={
+  get depth(){return totalDepth},
+  get floorF(){return floorF},
+  scroll(n){wheelAcc+=n},
+  get phase(){
+    if(totalDepth<3)return'start';
+    if(totalDepth<30)return'descent';
+    if(totalDepth<80)return'disoriented';
+    return'deep';
+  }
+};
+</script></body></html>

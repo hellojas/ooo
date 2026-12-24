@@ -34,6 +34,20 @@ a.card.rage{background:linear-gradient(135deg,#2a1210,#1a1210 50%,#3a1510);color
 a.card.tender{background:linear-gradient(170deg,#0e1118,#1a2030 70%);color:#c8d4e8}
 .tender::after{content:"";position:absolute;inset:0;background-image:radial-gradient(1px 1px at 30% 25%,#c8d4e833,transparent),radial-gradient(1px 1px at 65% 55%,#c8d4e822,transparent);pointer-events:none}
 .tender h2{font-weight:300}
+a.card.serenity{background:linear-gradient(170deg,#1a1710,#2a2418 50%,#1a1a12);color:#d4ccb0}
+.serenity::after{content:"";position:absolute;inset:0;background:radial-gradient(circle at 50% 30%,#d4ccb01a,transparent 70%);pointer-events:none}
+.serenity h2{font-weight:200;letter-spacing:.04em}
+.serenity:hover{transform:translateY(-2px) !important;transition:transform 1.5s ease}
+a.card.envy{background:linear-gradient(135deg,#f5f5f5,#e8e8e8 50%,#f0f0f0);color:#1a1a1a}
+.envy h2{font-family:ui-sans-serif,system-ui;font-weight:800}
+.envy::after{content:"❤️";position:absolute;right:16px;bottom:16px;font-size:20px;opacity:.4;pointer-events:none}
+.envy:hover{transform:translateY(-6px) rotate(0deg) !important}
+a.card.vertigo{background:#0a0a0a;color:#4de8d0;border:1px solid #4de8d022}
+.vertigo::after{content:"";position:absolute;inset:0;background:repeating-linear-gradient(45deg,transparent,transparent 20px,#4de8d008 20px,#4de8d008 21px);pointer-events:none}
+.vertigo:hover{transform:translateY(-6px) rotate(2deg) !important}
+.vertigo h2{font-weight:300;font-family:ui-monospace,monospace}
+#more2{display:block;margin:24px auto 0;background:none;border:1px solid #3a3650;color:#a7a2b8;font:14px/1 ui-sans-serif,system-ui;padding:10px 24px;border-radius:99px;cursor:pointer;transition:all .3s}
+#more2:hover{border-color:#8c87a0;color:#e9e6f2;transform:scale(1.04)}
 section{margin-top:56px}
 h3{font:600 13px/1 ui-sans-serif,system-ui;text-transform:uppercase;letter-spacing:.16em;color:#8c87a0;margin:0 0 14px}
 .list{display:flex;flex-wrap:wrap;gap:6px}
@@ -59,22 +73,30 @@ h3{font:600 13px/1 ui-sans-serif,system-ui;text-transform:uppercase;letter-spaci
   <a class="card rage" href="rage/"><h2>rage</h2><div class="t">break room</div><p>A room full of precious things. You know what to do.</p><span class="count"></span></a>
   <a class="card tender" href="tender/"><h2>tenderness</h2><div class="t">tiny</div><p>Something very small is trying very hard.</p><span class="count"></span></a>
 </div>
+<button id="more2" class="hidden" onclick="reveal2()">keep going</button>
+<div class="cards hidden" id="cards3">
+  <a class="card serenity" href="serenity/"><h2>serenity</h2><div class="t">still</div><p>A garden. A rake. A stone. Nothing to fix.</p><span class="count"></span></a>
+  <a class="card envy" href="envy/"><h2>envy</h2><div class="t">feed</div><p>Everyone's doing better than you. Keep scrolling.</p><span class="count"></span></a>
+  <a class="card vertigo" href="vertigo/"><h2>vertigo</h2><div class="t">down</div><p>The floor is not where you left it.</p><span class="count"></span></a>
+</div>
 <section><h3>Every emotion we considered</h3><div class="list" id="L"></div></section>
 </main>
 <script>
 const all="joy sadness fear anger disgust surprise trust anticipation awe wonder elation glee delight amusement contentment serenity relief gratitude pride triumph love tenderness adoration admiration hope inspiration interest curiosity fascination euphoria bliss smugness schadenfreude mischief nostalgia compersion kama-muta dread anxiety terror panic unease uncanny paranoia horror grief melancholy loneliness longing saudade despair shame guilt embarrassment humiliation envy jealousy resentment contempt rage frustration irritation boredom ennui disappointment regret revulsion cringe overwhelm helplessness vertigo sonder liminality frisson tingles cuteness-aggression l'appel-du-vide morbid-curiosity anticipatory-nostalgia hiraeth ambivalence flow overview-effect".split(" ");
-const picks=new Set(["awe","dread","glee","nostalgia","rage","tenderness"]);
+const picks=new Set(["awe","dread","glee","nostalgia","rage","tenderness","serenity","envy","vertigo"]);
 L.innerHTML=all.map(e=>`<span class="${picks.has(e)?'pick':''}">${e.replace(/-/g,' ')}</span>`).join("");
-function reveal(){document.getElementById('more').style.display='none';const c2=document.getElementById('cards2');c2.classList.remove('hidden');c2.classList.add('reveal')}
+function reveal(){document.getElementById('more').style.display='none';const c2=document.getElementById('cards2');c2.classList.remove('hidden');c2.classList.add('reveal');document.getElementById('more2').classList.remove('hidden')}
+function reveal2(){document.getElementById('more2').style.display='none';const c3=document.getElementById('cards3');c3.classList.remove('hidden');c3.classList.add('reveal')}
 </script>
 <script type="module">
 import{initializeApp}from"https://www.gstatic.com/firebasejs/13.5.1/firebase-app.js";
 import{getFirestore,doc,getDoc,setDoc,increment}from"https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js";
 const app=initializeApp({apiKey:"AIzaSyBIjanK6kHdtbHHYXT8bODZSvIqfsgXEEk",authDomain:"feels-1fe44.firebaseapp.com",projectId:"feels-1fe44",storageBucket:"feels-1fe44.firebasestorage.app",messagingSenderId:"411152344735",appId:"1:411152344735:web:efa44437f55bba14a364aa"});
 const db=getFirestore(app);
-const toys=["awe","dread","glee","nostalgia","rage","tenderness"];
+const toys=["awe","dread","glee","nostalgia","rage","tenderness","serenity","envy","vertigo"];
 // load counts
-for(const t of toys){try{const snap=await getDoc(doc(db,"feels",t));if(snap.exists()){const n=snap.data().clicks||0;const el=document.querySelector(`.${t==='tenderness'?'tender':t} .count`);if(el)el.textContent=n+' pick'+(n===1?'':'s')}}catch(e){}}
+const cls4toy=t=>t==='tenderness'?'tender':t;
+for(const t of toys){try{const snap=await getDoc(doc(db,"feels",t));if(snap.exists()){const n=snap.data().clicks||0;const el=document.querySelector(`.${cls4toy(t)} .count`);if(el)el.textContent=n+' pick'+(n===1?'':'s')}}catch(e){}}
 // track clicks
 document.querySelectorAll('a.card').forEach(card=>{
   card.addEventListener('click',()=>{
