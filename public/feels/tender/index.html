@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<title>tiny</title>
+<style>
+:root{color-scheme:dark}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;overflow:hidden;background:#0e1118;font-family:ui-serif,Georgia,serif;-webkit-user-select:none;user-select:none;touch-action:none}
+canvas{position:fixed;inset:0;width:100%;height:100%}
+#thought{position:fixed;pointer-events:none;z-index:2;font:italic 300 14px/1.3 ui-serif,Georgia,serif;color:#c8d4e8;opacity:0;transition:opacity 1.5s;text-align:center;max-width:260px;padding:8px 14px;background:#1a2030cc;border-radius:16px}
+#back{position:fixed;left:14px;top:14px;font:600 12px ui-sans-serif,system-ui;color:#c8d4e855;text-decoration:none;z-index:3}
+#end{position:fixed;inset:0;background:#0e1118;display:flex;flex-direction:column;align-items:center;justify-content:center;opacity:0;pointer-events:none;transition:opacity 4s;z-index:10;text-align:center;padding:24px}
+#end.on{opacity:1;pointer-events:auto}
+#end h2{font:300 italic clamp(28px,6vw,48px)/1.2 ui-serif,Georgia,serif;color:#c8d4e8;margin:0 0 16px}
+#end p{color:#c8d4e855;font:15px ui-serif,Georgia,serif;max-width:400px}
+#end .row{margin-top:24px;display:flex;gap:12px}
+#end a,#end button{background:#c8d4e822;color:#c8d4e8;border:1px solid #c8d4e844;border-radius:99px;padding:8px 16px;font:14px ui-sans-serif;cursor:pointer;text-decoration:none}
+</style></head><body>
+<canvas id="c"></canvas>
+<div id="thought"></div>
+<a id="back" href="../">← feels</a>
+<div id="end"><h2 id="endline">it waved at you.</h2><p>P+, A−, D inverted. Pleasant, quiet, and something very small had all the power. You couldn't help. You could only be near.</p><div class="row"><button id="again">watch again</button><a href="../">← feels</a></div></div>
+<script>
+const cv=document.getElementById('c'),cx=cv.getContext('2d'),$=id=>document.getElementById(id);
+const speed=+(new URLSearchParams(location.search).get('speed')||1);
+let W,H,dpr;function size(){dpr=Math.min(devicePixelRatio||1,2);W=innerWidth;H=innerHeight;cv.width=W*dpr;cv.height=H*dpr;cx.setTransform(dpr,0,0,dpr,0,0)}size();addEventListener('resize',size);
+let mx=-999,my=-999,T=0,ended=false;
+addEventListener('pointermove',e=>{mx=e.clientX;my=e.clientY});
+
+// ---------- audio ----------
+let AC,padG;
+function audio(){if(AC)return;try{
+  AC=new(window.AudioContext||window.webkitAudioContext)();
+  padG=AC.createGain();padG.gain.value=0;padG.connect(AC.destination);
+  [130.8,164.8,196,261.6,329.6].forEach(f=>{const o=AC.createOscillator();o.type='sine';o.frequency.value=f;const g=AC.createGain();g.gain.value=.015;o.connect(g);g.connect(padG);o.start()});
+  padG.gain.setTargetAtTime(.6,AC.currentTime,.8);
+}catch(e){}}
+function peep(high){if(!AC)return;const t=AC.currentTime,f=high?660:440;
+  const o=AC.createOscillator(),g=AC.createGain();o.type='sine';o.frequency.setValueAtTime(f,t);o.frequency.exponentialRampToValueAtTime(f*1.2,t+.15);
+  g.gain.setValueAtTime(.04,t);g.gain.exponentialRampToValueAtTime(.001,t+.3);o.connect(g);g.connect(AC.destination);o.start(t);o.stop(t+.4)}
+
+// ---------- the creature ----------
+const C={x:0,y:0,vx:0,vy:0,facing:1,state:'idle',stateT:0,bravery:0,fallCount:0,hillIdx:0,
+  legs:[0,0,0,0],blink:0,emotion:'determined',breath:0,waveT:-1,summit:false};
+const SIZE=8; // it's very small
+const hills=[
+  {start:.1,peak:.55,end:.85,h:.22},
+  {start:.05,peak:.5,end:.9,h:.32},
+  {start:.05,peak:.5,end:.92,h:.42},
+];
+
+function hillY(hx,hill){// 0..1 along hill → height
+  if(hx<=hill.start)return 0;if(hx>=hill.end)return 0;
+  const mid=hill.peak,h=hill.h;
+  if(hx<=mid){const t=(hx-hill.start)/(mid-hill.start);return Math.pow(t,.8)*h}
+  else{const t=(hx-mid)/(hill.end-mid);return(1-Math.pow(t,1.2))*h}}
+
+function groundY(wx){const hill=hills[Math.min(C.hillIdx,hills.length-1)];return H*(1-hillY(wx/W,hill))-.05*H}
+
+// ---------- thoughts ----------
+const THOUGHTS={
+  idle:['...','okay.','okay. okay.','i can do this.','one more try.','the hill is big.','i am small.','but i am here.'],
+  climbing:['hff.','hff. hff.','almost...','one step.','don\'t look down.','keep going.','i think i can.'],
+  falling:['oof.','...ow.','it\'s okay.','that\'s fine.','try again.','the ground is nice too.'],
+  scared:['...what is that.','it\'s so big.','please don\'t.','i\'ll just wait.'],
+  brave:['oh.','oh, it\'s warm here.','you\'re still there.','that helps.','thank you.'],
+  summit:['i did it.','oh.','oh wow.','it\'s beautiful up here.','i can see everything.'],
+  wave:['hi :)','thank you for staying.','you helped. just by being here.'],
+  looking:['there\'s another one.','it\'s bigger.','...okay.','here we go.'],
+};
+let lastThought='',thoughtT=0;
+function think(cat){
+  if(T-thoughtT<3/speed)return;thoughtT=T;
+  const pool=THOUGHTS[cat].filter(t=>t!==lastThought);const t=pool[Math.random()*pool.length|0];lastThought=t;
+  const el=$('thought');el.textContent=t;el.style.opacity=1;el.style.left=(C.x-el.offsetWidth/2)+'px';el.style.top=(C.y-SIZE*5-30)+'px';
+  clearTimeout(el._t);el._t=setTimeout(()=>el.style.opacity=0,2800/speed)}
+
+// ---------- states ----------
+function setState(s){C.state=s;C.stateT=T}
+function curDist(){return Math.hypot(mx-C.x,my-C.y)}
+function curSpeed(){return Math.abs(mx-(mx-C.vx))} // approx
+
+C.x=W*.12;C.y=groundY(C.x);setState('idle');
+let idleThinkNext=2;
+
+function update(dt){
+  C.breath=Math.sin(T*2)*.5;C.blink-=dt;if(C.blink<-.1)C.blink=2+Math.random()*3;
+  const gy=groundY(C.x),cd=curDist(),near=cd<120,veryNear=cd<50,fast=cd<200&&Math.abs(mx-(C.x))>60;
+  // bravery: increases when cursor is near and still, decreases when far or fast
+  if(near&&!fast)C.bravery=Math.min(1,C.bravery+dt*.15);
+  else if(veryNear)C.bravery=Math.min(1,C.bravery+dt*.1);
+  else C.bravery=Math.max(0,C.bravery-dt*.04);
+
+  const hill=hills[Math.min(C.hillIdx,hills.length-1)];
+  const peakX=W*hill.peak,peakY=H*(1-hill.h)-.05*H;
+
+  switch(C.state){
+    case 'idle':{
+      C.vx*=.9;C.vy=0;C.y=gy;
+      if(fast&&cd<180){setState('scared');think('scared');break}
+      if(T-C.stateT>idleThinkNext/speed){think(C.bravery>.4?'brave':'idle');idleThinkNext=4+Math.random()*3}
+      if(C.bravery>.35){setState('climbing');peep(false);break}
+      // fidget
+      C.legs[0]=Math.sin(T*1.5)*.15;C.legs[2]=-C.legs[0];break}
+    case 'climbing':{
+      const spd=(.25+C.bravery*.35);C.facing=1;
+      C.vx=spd;C.x+=C.vx*dt*60;C.y=groundY(C.x);
+      // leg animation
+      const f=T*4*speed;C.legs=[Math.sin(f)*.4,Math.cos(f)*.4,-Math.sin(f)*.4,-Math.cos(f)*.4];
+      // slip if steep and bravery low and unlucky
+      const slope=(groundY(C.x+2)-groundY(C.x-2))/4;
+      if(slope<-1.8&&C.bravery<.25&&Math.random()<.004*speed){setState('falling');C.vy=-2*speed;peep(true);think('falling');break}
+      if(fast&&cd<150){setState('scared');think('scared');break}
+      if(T-C.stateT>5/speed&&Math.random()<.01*speed)think('climbing');
+      // reached summit?
+      if(C.x>=peakX-10){setState('summit');C.summit=true;C.x=peakX;C.y=peakY;peep(true);setTimeout(()=>peep(false),200);think('summit');break}
+      break}
+    case 'falling':{
+      C.vy+=8*dt;C.x-=1.5*dt*60;C.y+=C.vy;
+      if(C.y>=groundY(C.x)){C.y=groundY(C.x);C.vy=0;C.fallCount++;setState('idle');idleThinkNext=2;C.bravery=Math.max(0,C.bravery-.15);
+        if(C.x<W*hill.start+30)C.x=W*hill.start+30}
+      break}
+    case 'scared':{
+      C.vx=0;C.bravery=Math.max(0,C.bravery-.1*dt*speed);
+      if(!fast||cd>200){setState('idle');idleThinkNext=1.5}
+      if(T-C.stateT>2/speed)think('scared');break}
+    case 'summit':{
+      C.vx=0;C.vy=0;
+      if(T-C.stateT>2/speed&&C.waveT<0){C.waveT=T;think('wave');peep(true)}
+      if(C.waveT>0&&T-C.waveT>4/speed){
+        if(C.hillIdx<hills.length-1){C.hillIdx++;C.x=W*hills[C.hillIdx].start+30;C.y=groundY(C.x);C.summit=false;C.waveT=-1;C.bravery=.1;setState('idle');think('looking');idleThinkNext=3}
+        else{ended=true;setTimeout(()=>{$('endline').textContent=C.fallCount>3?'it fell '+C.fallCount+' times. it got back up '+C.fallCount+' times.':'it waved at you.';$('end').classList.add('on')},3000/speed)}}
+      break}
+  }
+}
+
+// ---------- draw ----------
+function drawCreature(){
+  const x=C.x,y=C.y,s=SIZE,b=C.breath;
+  cx.save();cx.translate(x,y);
+  // shadow
+  cx.fillStyle='#0004';cx.beginPath();cx.ellipse(0,2,s*.8,s*.2,0,0,6.283);cx.fill();
+  // body
+  const bodyH=s*1.1+b*.5;cx.fillStyle='#e8dcd0';cx.beginPath();cx.ellipse(0,-bodyH,s*.7,bodyH,0,0,6.283);cx.fill();
+  cx.strokeStyle='#8a7a6a';cx.lineWidth=.8;cx.stroke();
+  // legs
+  cx.strokeStyle='#c4b4a0';cx.lineWidth=1.5;cx.lineCap='round';
+  const lx=[-s*.4,-s*.15,s*.15,s*.4];
+  for(let i=0;i<4;i++){cx.beginPath();cx.moveTo(lx[i],-s*.3);cx.lineTo(lx[i]+C.legs[i]*3,2);cx.stroke()}
+  // face
+  const ey=-bodyH*1.1,blink=C.blink<0&&C.blink>-.1;
+  // eyes: big, round, expressive
+  for(const sx of[-s*.25,s*.25]){
+    cx.fillStyle='#2a2420';cx.beginPath();cx.ellipse(sx,ey,s*.18,blink?s*.02:s*.2,0,0,6.283);cx.fill();
+    if(!blink){cx.fillStyle='#fff';cx.beginPath();cx.arc(sx+s*.05,ey-s*.06,s*.06,0,6.283);cx.fill()}
+  }
+  // mouth
+  cx.strokeStyle='#8a7a6a';cx.lineWidth=.8;
+  if(C.state==='summit'){cx.beginPath();cx.arc(0,ey+s*.35,s*.15,0,Math.PI);cx.stroke()}
+  else if(C.state==='scared'){cx.beginPath();cx.arc(0,ey+s*.4,s*.08,0,6.283);cx.stroke()}
+  else if(C.state==='falling'){cx.beginPath();cx.arc(0,ey+s*.4,s*.1,0,6.283);cx.stroke()}
+  else{cx.beginPath();cx.arc(0,ey+s*.35,s*.12,.2,Math.PI-.2);cx.stroke()}
+  // wave
+  if(C.waveT>0){const wt=T-C.waveT,wa=Math.sin(wt*4*speed)*.6;
+    cx.strokeStyle='#c4b4a0';cx.lineWidth=1.5;cx.beginPath();cx.moveTo(s*.5,-bodyH*.8);cx.lineTo(s*.5+6+Math.cos(wa)*5,-bodyH*1.6+Math.sin(wa)*4);cx.stroke()}
+  // bravery glow
+  if(C.bravery>.2){cx.fillStyle=`rgba(255,220,180,${C.bravery*.08})`;cx.beginPath();cx.arc(0,-bodyH,s*2+C.bravery*8,0,6.283);cx.fill()}
+  cx.restore();
+}
+
+function drawHill(){
+  const hill=hills[Math.min(C.hillIdx,hills.length-1)];
+  cx.fillStyle='#1a2030';cx.beginPath();cx.moveTo(0,H);
+  for(let wx=0;wx<=W;wx+=3)cx.lineTo(wx,groundY(wx));
+  cx.lineTo(W,H);cx.closePath();cx.fill();
+  // grass tufts
+  cx.strokeStyle='#2a3848';cx.lineWidth=1;
+  for(let i=0;i<40;i++){const gx=W*(i/40)+Math.sin(i*77)*10,gy=groundY(gx);
+    cx.beginPath();cx.moveTo(gx,gy);cx.lineTo(gx+Math.sin(T+i)*2,gy-4-Math.abs(Math.sin(i*3))*4);cx.stroke()}
+  // flag at peak
+  const px=W*hill.peak,py=H*(1-hill.h)-.05*H;
+  cx.strokeStyle='#c8d4e855';cx.lineWidth=1;cx.beginPath();cx.moveTo(px,py);cx.lineTo(px,py-20);cx.stroke();
+  cx.fillStyle='#ff8866';cx.beginPath();cx.moveTo(px,py-20);cx.lineTo(px+10,py-16+Math.sin(T*2));cx.lineTo(px,py-12);cx.fill();
+}
+
+function drawStars(){
+  cx.fillStyle='#c8d4e8';
+  for(let i=0;i<80;i++){const seed=i*4919,px=(Math.sin(seed)*43758.5453%1+1)%1*W,py=(Math.cos(seed*1.7)*23421%1+1)%1*H*.6;
+    const tw=.1+.2*Math.sin(T*.5+seed);cx.globalAlpha=tw;cx.fillRect(px,py,1.2,1.2)}
+  cx.globalAlpha=1;
+}
+
+function drawCursor(){
+  if(mx<0)return;
+  const cd=curDist(),a=Math.max(.05,Math.min(.3,.3-cd/600));
+  cx.strokeStyle=`rgba(200,212,232,${a})`;cx.lineWidth=1;cx.setLineDash([4,4]);cx.beginPath();cx.arc(mx,my,12,0,6.283);cx.stroke();cx.setLineDash([]);
+  // "you" label
+  if(cd<300){cx.fillStyle=`rgba(200,212,232,${a*.7})`;cx.font='italic 11px ui-serif,Georgia,serif';cx.textAlign='center';cx.fillText('you',mx,my-18)}
+}
+
+// ---------- tab visibility ----------
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&C.state==='climbing'){setState('idle');C.bravery=Math.max(0,C.bravery-.2);think('idle')}});
+
+let last=performance.now();
+function loop(now){const dt=Math.min(.05,(now-last)/1000)*speed;last=now;T+=dt;
+  if(!ended)update(dt);
+  cx.fillStyle='#0e1118';cx.fillRect(0,0,W,H);
+  drawStars();drawHill();drawCreature();drawCursor();
+  window.__feels={state:C.state,bravery:+C.bravery.toFixed(2),hillIdx:C.hillIdx,falls:C.fallCount,summit:C.summit,ended,x:Math.round(C.x),y:Math.round(C.y)};
+  requestAnimationFrame(loop)}
+requestAnimationFrame(loop);
+cv.addEventListener('pointerdown',()=>audio());
+</script></body></html>
