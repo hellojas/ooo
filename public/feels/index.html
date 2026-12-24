@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>feels — three toys, three emotions</title>
+<title>feels — six toys, six emotions</title>
 <style>
 :root{color-scheme:dark}
 *{box-sizing:border-box}
@@ -12,13 +12,12 @@ h1 span:nth-child(2){animation-delay:.2s}h1 span:nth-child(3){animation-delay:.4
 @keyframes w{50%{transform:translateY(-8px) rotate(-3deg)}}
 .lede{color:#a7a2b8;max-width:620px;margin:0 0 40px}
 .cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:16px}
-a.card{display:block;text-decoration:none;color:inherit;border-radius:18px;padding:26px 24px 22px;min-height:250px;position:relative;overflow:hidden;transition:transform .25s cubic-bezier(.3,1.6,.5,1)}
+a.card{display:block;text-decoration:none;color:inherit;border-radius:18px;padding:26px 24px 22px;min-height:220px;position:relative;overflow:hidden;transition:transform .25s cubic-bezier(.3,1.6,.5,1)}
 a.card:hover,a.card:focus-visible{transform:translateY(-6px) rotate(-.6deg)}
 .card h2{margin:0;font:700 44px/1 ui-serif,Georgia,serif;letter-spacing:-.03em}
 .card .t{font-size:13px;text-transform:uppercase;letter-spacing:.14em;opacity:.75;margin:6px 0 16px}
 .card p{margin:0;opacity:.9;font-size:15px}
-.card .pad{position:absolute;bottom:16px;left:24px;font:12px ui-monospace,monospace;opacity:.6}
-.awe{background:radial-gradient(circle at 70% 20%,#3b4a9a,#0c1030 60%);}
+.awe{background:radial-gradient(circle at 70% 20%,#3b4a9a,#0c1030 60%)}
 .awe::after{content:"";position:absolute;inset:0;background-image:radial-gradient(1px 1px at 20% 30%,#fff,transparent),radial-gradient(1px 1px at 60% 70%,#fff,transparent),radial-gradient(1.5px 1.5px at 85% 40%,#cde,transparent),radial-gradient(1px 1px at 35% 85%,#fff,transparent);pointer-events:none}
 a.card.dread{background:#e8efe6;color:#2a332a}
 .dread h2{font-family:ui-rounded,system-ui,sans-serif}
@@ -26,32 +25,35 @@ a.card.dread{background:#e8efe6;color:#2a332a}
 a.card.glee{background:linear-gradient(135deg,#ff3d7f,#ffb800 55%,#3dd5ff);color:#1a0820}
 .glee:hover{animation:j .3s infinite}
 @keyframes j{25%{transform:translate(-2px,-6px) rotate(1deg)}75%{transform:translate(2px,-5px) rotate(-1deg)}}
+a.card.nostalgia{background:linear-gradient(170deg,#1a1408 20%,#2a1c0e 60%,#0a0806);color:#f0dbb8}
+.nostalgia::after{content:"";position:absolute;inset:0;background-image:radial-gradient(1px 1px at 25% 20%,#c4a97d44,transparent),radial-gradient(1px 1px at 70% 60%,#c4a97d33,transparent),radial-gradient(1px 1px at 50% 80%,#c4a97d22,transparent);pointer-events:none}
+.nostalgia h2{font-weight:300;font-style:italic}
+a.card.rage{background:linear-gradient(135deg,#2a1210,#1a1210 50%,#3a1510);color:#ff6a44}
+.rage::after{content:"";position:absolute;right:16px;bottom:16px;font-size:28px;content:"💥";pointer-events:none}
+.rage:hover{transform:translateY(-6px) rotate(1.2deg) !important}
+a.card.tender{background:linear-gradient(170deg,#0e1118,#1a2030 70%);color:#c8d4e8}
+.tender::after{content:"";position:absolute;inset:0;background-image:radial-gradient(1px 1px at 30% 25%,#c8d4e833,transparent),radial-gradient(1px 1px at 65% 55%,#c8d4e822,transparent);pointer-events:none}
+.tender h2{font-weight:300}
 section{margin-top:56px}
 h3{font:600 13px/1 ui-sans-serif,system-ui;text-transform:uppercase;letter-spacing:.16em;color:#8c87a0;margin:0 0 14px}
 .list{display:flex;flex-wrap:wrap;gap:6px}
 .list span{font-size:13px;padding:3px 10px;border-radius:99px;background:#1a1924;color:#bdb8cc}
 .list span.pick{background:#e9e6f2;color:#0b0b10;font-weight:700}
-table{border-collapse:collapse;width:100%;font-size:14px}
-td,th{padding:8px 10px;border-bottom:1px solid #24222f;text-align:left}
-th{color:#8c87a0;font-weight:500}
 </style></head><body><main>
 <h1><span>f</span><span>e</span><span>e</span><span>l</span><span>s</span></h1>
-<p class="lede">Three emotions, picked to sit as far apart as possible, and one toy built to push each of them as far as it goes. Wear headphones. Tap once to let the sound in.</p>
+<p class="lede">Six emotions, picked to sit as far apart as possible, and one toy built to push each of them as far as it goes. Wear headphones. Tap once to let the sound in.</p>
 <div class="cards">
-  <a class="card awe" href="awe/"><h2>awe</h2><div class="t">the long zoom</div><p>Hold down and fall outward, past the edge of everything. It doesn't stop.</p><div class="pad">P+ A− D−−</div></a>
-  <a class="card dread" href="dread/"><h2>dread</h2><div class="t">pip, your day assistant</div><p>A friendly little app that helps you plan your day. :)</p><div class="pad">P− A+ D−</div></a>
-  <a class="card glee" href="glee/"><h2>glee</h2><div class="t">MORE</div><p>There is one button. It says more.</p><div class="pad">P+ A++ D++</div></a>
+  <a class="card awe" href="awe/"><h2>awe</h2><div class="t">the long zoom</div><p>Hold down and fall outward, past the edge of everything. It doesn't stop.</p></a>
+  <a class="card dread" href="dread/"><h2>dread</h2><div class="t">pip, your day assistant</div><p>A friendly little app that helps you plan your day. :)</p></a>
+  <a class="card glee" href="glee/"><h2>glee</h2><div class="t">MORE</div><p>There is one button. It says more.</p></a>
+  <a class="card nostalgia" href="nostalgia/"><h2>nostalgia</h2><div class="t">rewind</div><p>Type something you miss.</p></a>
+  <a class="card rage" href="rage/"><h2>rage</h2><div class="t">break room</div><p>A room full of precious things. You know what to do.</p></a>
+  <a class="card tender" href="tender/"><h2>tenderness</h2><div class="t">tiny</div><p>Something very small is trying very hard.</p></a>
 </div>
-<section><h3>Why these three</h3>
-<table><tr><th></th><th>Pleasure</th><th>Arousal</th><th>Dominance</th><th>In one line</th></tr>
-<tr><td><b>awe</b></td><td>+</td><td>slow, still</td><td>you are a speck</td><td>"I am tiny inside something vast"</td></tr>
-<tr><td><b>dread</b></td><td>−</td><td>rising, creeping</td><td>it controls you</td><td>"something is wrong, and it knows me"</td></tr>
-<tr><td><b>glee</b></td><td>+</td><td>maxed out</td><td>you are a chaos god</td><td>"MORE. MORE. MORE."</td></tr></table>
-</section>
 <section><h3>Every emotion we considered</h3><div class="list" id="L"></div></section>
 </main>
 <script>
 const all="joy sadness fear anger disgust surprise trust anticipation awe wonder elation glee delight amusement contentment serenity relief gratitude pride triumph love tenderness adoration admiration hope inspiration interest curiosity fascination euphoria bliss smugness schadenfreude mischief nostalgia compersion kama-muta dread anxiety terror panic unease uncanny paranoia horror grief melancholy loneliness longing saudade despair shame guilt embarrassment humiliation envy jealousy resentment contempt rage frustration irritation boredom ennui disappointment regret revulsion cringe overwhelm helplessness vertigo sonder liminality frisson tingles cuteness-aggression l'appel-du-vide morbid-curiosity anticipatory-nostalgia hiraeth ambivalence flow overview-effect".split(" ");
-const picks=new Set(["awe","dread","glee"]);
+const picks=new Set(["awe","dread","glee","nostalgia","rage","tenderness"]);
 L.innerHTML=all.map(e=>`<span class="${picks.has(e)?'pick':''}">${e.replace(/-/g,' ')}</span>`).join("");
 </script></body></html>

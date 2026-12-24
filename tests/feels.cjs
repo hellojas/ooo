@@ -15,7 +15,7 @@ const shot=async(p,n)=>{if(SHOTS)await p.screenshot({path:path.join(SHOTS,n+'.pn
 const noErr=p=>{if(p.errs.length)throw new Error(p.errs.join(' | '))};
 
 // hub
-await step('hub: three cards link out',async()=>{const p=await page();await p.goto(U(''));const hrefs=await p.$$eval('a.card',as=>as.map(a=>a.getAttribute('href')));if(hrefs.join()!=='awe/,dread/,glee/')throw new Error(hrefs);if((await p.locator('.list span').count())<80)throw new Error('emotion list short');await shot(p,'hub');noErr(p);await p.context().close()});
+await step('hub: six cards link out',async()=>{const p=await page();await p.goto(U(''));const hrefs=await p.$$eval('a.card',as=>as.map(a=>a.getAttribute('href')));if(hrefs.length!==6)throw new Error('cards: '+hrefs.length);if((await p.locator('.list span').count())<80)throw new Error('emotion list short');await shot(p,'hub');noErr(p);await p.context().close()});
 
 // awe
 await step('awe: hold zooms out, captions advance, home returns',async()=>{const p=await page();await p.goto(U('awe/?speed=4'));await p.waitForTimeout(800);
@@ -62,5 +62,50 @@ await step('glee: grab and fling a blob',async()=>{const p=await page();await p.
   if(!pt)throw new Error('no blob drawn');await p.mouse.move(pt[0],pt[1]);await p.mouse.down();await p.waitForTimeout(100);if(!(await F(p)).grabbing)throw new Error('grab missed at '+pt);
   await p.mouse.move(pt[0]-100,pt[1]-200,{steps:3});await p.mouse.move(pt[0]-250,pt[1]-450,{steps:2});await p.mouse.up();noErr(p);await p.context().close()});
 await step('glee: touch taps on mobile',async()=>{const p=await page({...devices['Pixel 7']});await p.goto(U('glee/'));for(let i=0;i<6;i++){await p.tap('#more');await p.waitForTimeout(250)}const s=await F(p);if(s.level!==6)throw new Error('level '+s.level);await shot(p,'glee-mobile');noErr(p);await p.context().close()});
+
+// nostalgia
+await step('nostalgia: type memories, they float up, return triggers ending',async()=>{const p=await page();await p.goto(U('nostalgia/?speed=4'));await p.waitForTimeout(600);
+  const memories=['the old apartment','summer 2019','that song on the radio','her laugh','the smell of rain','the walk home','friday nights','a window seat'];
+  for(const m of memories){await p.fill('#inp',m);await p.press('#inp','Enter');await p.waitForTimeout(300)}
+  let s=await F(p);if(s.words!==8)throw new Error('words '+s.words);if(!s.texts.includes('the old apartment'))throw new Error('text missing');
+  await shot(p,'nostalgia-mid');
+  // type more to trigger return
+  for(let i=0;i<8;i++){await p.fill('#inp','memory '+i);await p.press('#inp','Enter');await p.waitForTimeout(200)}
+  await p.waitForTimeout(6000);s=await F(p);
+  if(s.phase<2)throw new Error('phase stuck at '+s.phase);log.push(`     words=${s.words} phase=${s.phase}`);
+  await p.waitForTimeout(3000);await shot(p,'nostalgia-end');noErr(p);await p.context().close()});
+
+// rage
+await step('rage: break objects across rooms, power escalates',async()=>{const p=await page();await p.goto(U('rage/'));await p.waitForTimeout(800);
+  let s=await F(p);if(s.objs<6)throw new Error('too few objects '+s.objs);
+  // click directly on each object using exposed positions
+  for(let round=0;round<8;round++){const pos=(await F(p)).positions;
+    for(const o of pos){await p.mouse.click(o.x,o.y);await p.waitForTimeout(40)}}
+  s=await F(p);await shot(p,'rage-mid');log.push(`     broken=${s.broken} power=${s.power} room=${s.room}`);
+  if(s.broken<3)throw new Error('nothing broke: '+s.broken);
+  // keep clearing rooms
+  for(let r=0;r<6;r++){const pos=(await F(p)).positions;
+    for(const o of pos){for(let h=0;h<4;h++){await p.mouse.click(o.x,o.y);await p.waitForTimeout(30)}}await p.waitForTimeout(300)}
+  s=await F(p);if(s.room<1)throw new Error('stuck in room 0');log.push(`     final: broken=${s.broken} power=${s.power} room=${s.room}`);
+  await shot(p,'rage-late');noErr(p);await p.context().close()});
+
+// tenderness
+await step('tender: creature climbs when cursor is near and still',async()=>{const p=await page();await p.goto(U('tender/?speed=8'));await p.waitForTimeout(800);await p.mouse.click(640,400);// start audio
+  let s=await F(p);if(s.state!=='idle')throw new Error('not idle: '+s.state);
+  // hold cursor near creature (within 120px, x<60 to avoid fast flag)
+  await p.mouse.move(s.x+40,s.y-20,{steps:30});
+  for(let i=0;i<40;i++){s=await F(p);await p.mouse.move(s.x+40,s.y-20,{steps:5});await p.waitForTimeout(400);if(s.state==='climbing')break}
+  if(s.bravery<.1)throw new Error('bravery stuck: '+s.bravery);
+  await shot(p,'tender-climbing');
+  // keep near to help it summit — follow it slowly
+  for(let i=0;i<80;i++){s=await F(p);await p.mouse.move(s.x+40,s.y-20,{steps:5});await p.waitForTimeout(300);if(s.summit)break}
+  s=await F(p);log.push(`     state=${s.state} bravery=${s.bravery} hill=${s.hillIdx} falls=${s.falls} summit=${s.summit}`);
+  if(!s.summit&&s.hillIdx===0)throw new Error('never summited');
+  await shot(p,'tender-summit');noErr(p);await p.context().close()});
+
+// hub updated
+await step('hub: six cards link out',async()=>{const p=await page();await p.goto(U(''));const hrefs=await p.$$eval('a.card',as=>as.map(a=>a.getAttribute('href')));if(hrefs.length!==6)throw new Error('cards: '+hrefs.length);
+  if(!hrefs.includes('nostalgia/')||!hrefs.includes('rage/')||!hrefs.includes('tender/'))throw new Error(hrefs);
+  if((await p.locator('.list span.pick').count())!==6)throw new Error('picks not 6');await shot(p,'hub2');noErr(p);await p.context().close()});
 
 console.log(log.join('\n'));console.log(fails?`\n${fails} FAILED`:'\nall passed');await b.close();srv.close();process.exit(fails?1:0)})().catch(e=>{console.log('HARNESS',e);process.exit(1)});
