@@ -1,16 +1,17 @@
 // Playwright suite for public/feels. Serves public/ statically, drives each toy, asserts via window.__feels.
 // Usage: node tests/feels.cjs [shotDir]
 const {chromium,devices}=require('playwright');const http=require('http'),fs=require('fs'),path=require('path');
-const ROOT=path.join(__dirname,'..','public'),SHOTS=process.argv[2]||null,PORT=4399;
+const ROOT=path.join(__dirname,'..','public'),SHOTS=process.argv[2]||null;
 const MIME={'.html':'text/html','.js':'text/javascript','.svg':'image/svg+xml','.css':'text/css'};
-const srv=http.createServer((q,r)=>{let f=path.join(ROOT,decodeURIComponent(q.url.split('?')[0]));if(f.endsWith('/'))f+='index.html';fs.readFile(f,(e,d)=>{if(e){r.writeHead(404);return r.end()}r.writeHead(200,{'content-type':MIME[path.extname(f)]||'application/octet-stream'});r.end(d)})}).listen(PORT);
+const srv=http.createServer((q,r)=>{let f=path.join(ROOT,decodeURIComponent(q.url.split('?')[0]));if(f.endsWith('/'))f+='index.html';fs.readFile(f,(e,d)=>{if(e){r.writeHead(404);return r.end()}r.writeHead(200,{'content-type':MIME[path.extname(f)]||'application/octet-stream'});r.end(d)})}).listen(0);
+const PORT=srv.address().port;
 const U=p=>`http://localhost:${PORT}/feels/${p}`;
 (async()=>{
 const b=await chromium.launch();const log=[];let fails=0;
 async function page(ctxOpts={}){const ctx=await b.newContext({viewport:{width:1280,height:800},...ctxOpts});const p=await ctx.newPage();p.errs=[];
   p.on('pageerror',e=>p.errs.push('PAGEERR '+e.message));p.on('console',m=>{if(m.type()==='error'&&!/favicon/.test(m.text()))p.errs.push('CONSOLE '+m.text().slice(0,160))});return p}
 const F=p=>p.evaluate(()=>window.__feels);
-async function step(name,fn){try{await fn();log.push('ok   '+name)}catch(e){fails++;log.push('FAIL '+name+': '+String(e.message).split('\n')[0].slice(0,200))}}
+async function step(name,fn){try{await Promise.race([fn(),new Promise((_,r)=>setTimeout(()=>r(new Error('timeout 30s')),30000))]);log.push('ok   '+name)}catch(e){fails++;log.push('FAIL '+name+': '+String(e.message).split('\n')[0].slice(0,200))}}
 const shot=async(p,n)=>{if(SHOTS)await p.screenshot({path:path.join(SHOTS,n+'.png')})};
 const noErr=p=>{if(p.errs.length)throw new Error(p.errs.join(' | '))};
 
