@@ -4,369 +4,453 @@
 <style>
 :root{color-scheme:dark}
 *{box-sizing:border-box}
-html,body{margin:0;height:100%;overflow:hidden;background:#1a1410;font-family:ui-serif,Georgia,serif;-webkit-user-select:none;user-select:none;touch-action:none}
+html,body{margin:0;height:100%;overflow:hidden;background:#0a1a20;font-family:ui-serif,Georgia,serif;-webkit-user-select:none;user-select:none;touch-action:none}
 canvas{position:fixed;inset:0;width:100%;height:100%}
-#back{position:fixed;left:14px;top:14px;font:600 12px ui-sans-serif,system-ui;color:#c4a97d55;text-decoration:none;z-index:3}
-#msg{position:fixed;left:0;right:0;bottom:5vh;text-align:center;font:italic 300 15px/1.5 ui-serif,Georgia,serif;color:#c4a97d00;pointer-events:none;z-index:2;transition:color 3s}
-#hint{position:fixed;left:0;right:0;bottom:12vh;text-align:center;font:italic 300 13px/1.4 ui-serif,Georgia,serif;color:#c4a97d55;pointer-events:none;z-index:2;transition:opacity 2s}
+#back{position:fixed;left:14px;top:14px;font:600 12px ui-sans-serif,system-ui;color:#b8dce855;text-decoration:none;z-index:3}
+#msg{position:fixed;left:0;right:0;bottom:6vh;text-align:center;font:italic 300 16px/1.5 ui-serif,Georgia,serif;color:#00000000;pointer-events:none;z-index:2;transition:color 4s}
 </style></head><body>
 <canvas id="c"></canvas>
 <a id="back" href="../">← feels</a>
 <div id="msg"></div>
-<div id="hint">drag to rake. double-click to place a stone.</div>
 <script>
-const cv=document.getElementById('c'),cx=cv.getContext('2d'),$=id=>document.getElementById(id);
+const cv=document.getElementById('c'),cx=cv.getContext('2d');
 const speed=+(new URLSearchParams(location.search).get('speed')||1);
 let W,H,dpr;
-function size(){dpr=Math.min(devicePixelRatio||1,2);W=innerWidth;H=innerHeight;cv.width=W*dpr;cv.height=H*dpr;cx.setTransform(dpr,0,0,dpr,0,0);computeGarden()}
-function computeGarden(){
-  const pad=Math.min(W,H)*.08;
-  GW=Math.min(W-pad*2,H*1.3-pad*2);GH=GW*.75;
-  GX=(W-GW)/2;GY=(H-GH)/2;
-}
+function size(){dpr=Math.min(devicePixelRatio||1,2);W=innerWidth;H=innerHeight;cv.width=W*dpr;cv.height=H*dpr;cx.setTransform(dpr,0,0,dpr,0,0)}
 size();addEventListener('resize',size);
 
-let T=0,mx=-999,my=-999,lastMx=-999,lastMy=-999;
-let stillTime=0,totalStillTime=0,disturbed=false,msgShown=false,hintGone=false;
+let T=0,mx=W/2,my=H/2,lastMx=mx,lastMy=my,mouseIn=false;
+let stillTime=0,totalStill=0,msgPhase=0,rainOn=false,rainT=0;
+let audioCtx,started=false;
 
-// ---------- stones ----------
-const stones=[];const MAX_STONES=7;
-
-// ---------- rake lines ----------
-const rakeLines=[];// each: {points:[{x,y}], age:0, alpha:1}
-let raking=false,currentRake=null;
-
-// ---------- ripples (disturbance) ----------
-const ripples=[];// {x,y,r,alpha,born}
-
-// ---------- pool ----------
-let poolAlpha=0;
-
-// ---------- audio ----------
-let AC,padG,windNode,windG,bowlTimeout;
-function audio(){if(AC)return;try{
-  AC=new(window.AudioContext||window.webkitAudioContext)();
-  // warm pad
-  padG=AC.createGain();padG.gain.value=0;padG.connect(AC.destination);
-  [130.8,196,261.6,329.6].forEach(f=>{const o=AC.createOscillator();o.type='sine';o.frequency.value=f;const g=AC.createGain();g.gain.value=.012;o.connect(g);g.connect(padG);o.start()});
-  padG.gain.setTargetAtTime(.5,AC.currentTime,1);
-  // wind noise
-  windG=AC.createGain();windG.gain.value=0;
-  const bufSize=AC.sampleRate*2,buf=AC.createBuffer(1,bufSize,AC.sampleRate),d=buf.getChannelData(0);
-  for(let i=0;i<bufSize;i++)d[i]=(Math.random()*2-1);
-  windNode=AC.createBufferSource();windNode.buffer=buf;windNode.loop=true;
-  const lp=AC.createBiquadFilter();lp.type='lowpass';lp.frequency.value=800;
-  windNode.connect(lp);lp.connect(windG);windG.connect(AC.destination);windNode.start();
-  windG.gain.setTargetAtTime(.03,AC.currentTime,.5);
-}catch(e){}}
-
-function rakeSound(){if(!AC)return;const t=AC.currentTime;
-  const bufSize=AC.sampleRate*.15,buf=AC.createBuffer(1,bufSize,AC.sampleRate),d=buf.getChannelData(0);
-  for(let i=0;i<bufSize;i++)d[i]=(Math.random()*2-1)*Math.max(0,1-i/bufSize);
-  const src=AC.createBufferSource();src.buffer=buf;
-  const bp=AC.createBiquadFilter();bp.type='bandpass';bp.frequency.value=2000;bp.Q.value=.5;
-  const g=AC.createGain();g.gain.setValueAtTime(.015,t);g.gain.exponentialRampToValueAtTime(.001,t+.15);
-  src.connect(bp);bp.connect(g);g.connect(AC.destination);src.start(t);src.stop(t+.2);
-}
-
-function stoneSound(){if(!AC)return;const t=AC.currentTime;
-  const o=AC.createOscillator(),g=AC.createGain();
-  o.type='sine';o.frequency.setValueAtTime(220,t);o.frequency.exponentialRampToValueAtTime(110,t+.3);
-  g.gain.setValueAtTime(.06,t);g.gain.exponentialRampToValueAtTime(.001,t+.5);
-  o.connect(g);g.connect(AC.destination);o.start(t);o.stop(t+.6);
-}
-
-function bowlSound(){if(!AC)return;const t=AC.currentTime;
-  [528,792,1056].forEach(f=>{
-    const o=AC.createOscillator(),g=AC.createGain();
-    o.type='sine';o.frequency.value=f;
-    g.gain.setValueAtTime(.02,t);g.gain.exponentialRampToValueAtTime(.001,t+6);
-    o.connect(g);g.connect(AC.destination);o.start(t);o.stop(t+7);
+// Fish
+const FISH=[];
+const fishColors=[
+  {body:'#d4871a',fin:'#e8a040',spots:null,name:'golden'},
+  {body:'#e8e0d0',fin:'#e0d4c4',spots:'#c03020',name:'white-red'},
+  {body:'#f0ebe0',fin:'#e8e0d0',spots:null,name:'white'},
+  {body:'#1a1a20',fin:'#2a2a30',spots:'#e8e0d0',name:'black'},
+  {body:'#d48830',fin:'#e89840',spots:'#f0e0c0',name:'orange'},
+  {body:'#c03020',fin:'#d04030',spots:'#f0ebe0',name:'red'}
+];
+for(let i=0;i<6;i++){
+  const c=fishColors[i];
+  FISH.push({
+    x:W*.2+Math.random()*W*.6, y:H*.2+Math.random()*H*.6,
+    vx:(Math.random()-.5)*.3, vy:(Math.random()-.5)*.3,
+    angle:Math.random()*Math.PI*2, len:28+Math.random()*14,
+    tailPhase:Math.random()*Math.PI*2, speed:.15+Math.random()*.1,
+    turnT:0, turnInterval:3+Math.random()*4,
+    tx:0,ty:0, // target offset
+    ...c, approaching:false
   });
 }
 
-// ---------- input ----------
-let longPressTimer=null,lastClickTime=0;
-function inGarden(x,y){return x>=GX&&x<=GX+GW&&y>=GY&&y<=GY+GH}
-function nearStone(x,y){return stones.some(s=>Math.hypot(x-s.x,y-s.y)<s.r+10)}
-
-function placeStone(x,y){
-  if(stones.length>=MAX_STONES||!inGarden(x,y)||nearStone(x,y))return;
-  const r=12+Math.random()*10;
-  const rot=Math.random()*Math.PI;
-  stones.push({x,y,r,rot,shade:.3+Math.random()*.15});
-  stoneSound();
-  if(!hintGone){hintGone=true;$('hint').style.opacity=0}
+// Lily pads
+const PADS=[];
+for(let i=0;i<4;i++){
+  PADS.push({
+    x:W*(.15+Math.random()*.7), y:H*(.15+Math.random()*.7),
+    r:22+Math.random()*12, rot:Math.random()*Math.PI*2,
+    rotSpeed:(Math.random()-.5)*.002, notch:Math.random()*Math.PI*2,
+    hasFlower:i===0
+  });
 }
 
-addEventListener('pointerdown',e=>{
-  mx=e.clientX;my=e.clientY;audio();
-  if(!inGarden(mx,my))return;
-  // long press for stone on mobile
-  longPressTimer=setTimeout(()=>{placeStone(mx,my);longPressTimer=null},500);
-  raking=true;
-  currentRake={points:[{x:mx,y:my}],age:0,alpha:1};
-  stillTime=0;
-});
-
-addEventListener('pointermove',e=>{
-  lastMx=mx;lastMy=my;mx=e.clientX;my=e.clientY;
-  if(raking&&currentRake&&inGarden(mx,my)){
-    const last=currentRake.points[currentRake.points.length-1];
-    if(Math.hypot(mx-last.x,my-last.y)>4){
-      currentRake.points.push({x:mx,y:my});
-      if(currentRake.points.length%8===0)rakeSound();
-    }
-    if(longPressTimer){clearTimeout(longPressTimer);longPressTimer=null}
-  }
-  // check speed for disturbance
-  const spd=Math.hypot(mx-lastMx,my-lastMy);
-  if(spd>30&&inGarden(mx,my)){
-    disturbed=true;
-    ripples.push({x:mx,y:my,r:0,alpha:.4,born:T});
-  }
-  stillTime=0;
-});
-
-addEventListener('pointerup',()=>{
-  if(longPressTimer){clearTimeout(longPressTimer);longPressTimer=null}
-  if(raking&&currentRake&&currentRake.points.length>2){
-    rakeLines.push(currentRake);
-  }
-  raking=false;currentRake=null;
-});
-
-addEventListener('dblclick',e=>{
-  e.preventDefault();
-  placeStone(e.clientX,e.clientY);
-});
-
-// ---------- drawing ----------
-function drawWoodFrame(){
-  const bw=Math.min(W,H)*.025;
-  cx.fillStyle='#2a1f15';
-  cx.fillRect(GX-bw,GY-bw,GW+bw*2,GH+bw*2);
-  // inner shadow
-  cx.strokeStyle='#1a1208';cx.lineWidth=1;
-  cx.strokeRect(GX-1,GY-1,GW+2,GH+2);
-  // outer highlight
-  cx.strokeStyle='#3a2f22';cx.lineWidth=1.5;
-  cx.strokeRect(GX-bw,GY-bw,GW+bw*2,GH+bw*2);
+// Cherry blossom petals
+const PETALS=[];
+function addPetal(){
+  if(PETALS.length>=18)return;
+  PETALS.push({
+    x:Math.random()*W, y:-10, vy:.15+Math.random()*.15,
+    vx:(Math.random()-.5)*.3, rot:Math.random()*Math.PI*2,
+    rotS:(Math.random()-.5)*.02, size:2.5+Math.random()*2,
+    floating:false, alpha:1, sinkT:0,
+    hue:340+Math.random()*30, sat:60+Math.random()*30
+  });
 }
 
-function drawSand(){
-  // base sand color
-  const warm=Math.min(1,totalStillTime/60);
-  const r=210+warm*15,g=195+warm*10,b=165+warm*5;
-  cx.fillStyle=`rgb(${r},${g},${b})`;
-  cx.fillRect(GX,GY,GW,GH);
+// Ripples
+const RIPPLES=[];
+function addRipple(x,y,r0){
+  RIPPLES.push({x,y,r:r0||0,maxR:60+Math.random()*40,alpha:1});
+}
 
-  // subtle grain texture
-  cx.globalAlpha=.06;cx.fillStyle='#8a7a60';
-  for(let i=0;i<200;i++){
-    const seed=i*7919;
-    const px=GX+(Math.sin(seed)*43758.5453%1+1)%1*GW;
-    const py=GY+(Math.cos(seed*1.3)*23421%1+1)%1*GH;
-    cx.fillRect(px,py,1,1);
+// Rain drops
+const RAIN=[];
+
+// Audio
+function initAudio(){
+  if(started)return;started=true;
+  audioCtx=new(window.AudioContext||window.webkitAudioContext)();
+  // warm pad
+  const freqs=[261.63,329.63,392,293.66]; // C4,E4,G4,D4
+  freqs.forEach(f=>{
+    const o=audioCtx.createOscillator(),g=audioCtx.createGain();
+    o.type='sine';o.frequency.value=f;g.gain.value=.012;
+    o.connect(g);g.connect(audioCtx.destination);o.start();
+  });
+}
+function playBloop(){
+  if(!audioCtx)return;
+  const o=audioCtx.createOscillator(),g=audioCtx.createGain();
+  o.type='sine';o.frequency.value=200+Math.random()*200;
+  g.gain.value=.03;g.gain.exponentialRampToValueAtTime(.001,audioCtx.currentTime+.4);
+  o.connect(g);g.connect(audioCtx.destination);o.start();o.stop(audioCtx.currentTime+.4);
+}
+function playDrop(){
+  if(!audioCtx)return;
+  const o=audioCtx.createOscillator(),g=audioCtx.createGain();
+  o.type='sine';o.frequency.value=800+Math.random()*600;
+  g.gain.value=.008;g.gain.exponentialRampToValueAtTime(.0001,audioCtx.currentTime+.15);
+  o.connect(g);g.connect(audioCtx.destination);o.start();o.stop(audioCtx.currentTime+.15);
+}
+let bowlPlayed=false;
+function playBowl(){
+  if(!audioCtx||bowlPlayed)return;bowlPlayed=true;
+  [523.25,659.25,783.99].forEach((f,i)=>{
+    const o=audioCtx.createOscillator(),g=audioCtx.createGain();
+    o.type='sine';o.frequency.value=f;
+    g.gain.value=0;g.gain.linearRampToValueAtTime(.02,audioCtx.currentTime+1);
+    g.gain.linearRampToValueAtTime(.015,audioCtx.currentTime+4);
+    g.gain.exponentialRampToValueAtTime(.001,audioCtx.currentTime+8);
+    o.connect(g);g.connect(audioCtx.destination);o.start(audioCtx.currentTime+i*.3);o.stop(audioCtx.currentTime+8);
+  });
+}
+
+// Input
+cv.addEventListener('pointerdown',e=>{initAudio();mx=e.clientX;my=e.clientY;mouseIn=true;addRipple(mx,my,0);playDrop();stillTime=0});
+cv.addEventListener('pointermove',e=>{mx=e.clientX;my=e.clientY;mouseIn=true});
+cv.addEventListener('pointerup',()=>{});
+cv.addEventListener('pointerleave',()=>{mouseIn=false});
+cv.addEventListener('click',e=>{initAudio()});
+
+// Caustic pattern cache
+let causticT=0;
+
+// Draw functions
+function drawWater(){
+  // base gradient
+  const g=cx.createRadialGradient(W/2,H/2,0,W/2,H/2,Math.max(W,H)*.7);
+  g.addColorStop(0,'#122a30');g.addColorStop(1,'#0a1a20');
+  cx.fillStyle=g;cx.fillRect(0,0,W,H);
+
+  // caustics
+  causticT+=.003*speed;
+  cx.globalAlpha=.06;
+  for(let i=0;i<12;i++){
+    const cx2=W*(.1+.8*((Math.sin(causticT*(.7+i*.13)+i*2.1)*.5+.5)));
+    const cy2=H*(.1+.8*((Math.cos(causticT*(.5+i*.11)+i*1.7)*.5+.5)));
+    const r=30+Math.sin(causticT+i)*15;
+    cx.beginPath();cx.arc(cx2,cy2,r,0,Math.PI*2);
+    cx.fillStyle='#4a8a7033';cx.fill();
   }
   cx.globalAlpha=1;
 
-  // default parallel rake lines (very faint)
-  cx.strokeStyle='rgba(160,140,110,.12)';cx.lineWidth=.8;
-  const spacing=8;
-  for(let y=GY+spacing;y<GY+GH;y+=spacing){
-    cx.beginPath();cx.moveTo(GX,y);cx.lineTo(GX+GW,y);cx.stroke();
-  }
+  // stone border
+  cx.strokeStyle='#1a1a18';cx.lineWidth=3;
+  const m=8;
+  cx.strokeRect(m,m,W-m*2,H-m*2);
 }
 
-function drawRakeLines(){
-  // draw user rake lines
-  for(const line of rakeLines){
-    if(line.alpha<=0)continue;
-    const pts=line.points;if(pts.length<2)continue;
-
-    // groove (darker)
-    cx.strokeStyle=`rgba(140,120,90,${line.alpha*.4})`;
-    cx.lineWidth=3;cx.lineCap='round';cx.lineJoin='round';
-    cx.beginPath();cx.moveTo(pts[0].x,pts[0].y);
-    for(let i=1;i<pts.length;i++){
-      const p=pts[i],pp=pts[i-1];
-      const mx2=(pp.x+p.x)/2,my2=(pp.y+p.y)/2;
-      cx.quadraticCurveTo(pp.x,pp.y,mx2,my2);
-    }
-    cx.stroke();
-
-    // parallel tines (3 lines offset from path)
-    for(const off of[-5,0,5]){
-      cx.strokeStyle=`rgba(180,165,135,${line.alpha*.2})`;
-      cx.lineWidth=.8;
-      cx.beginPath();
-      for(let i=0;i<pts.length;i++){
-        const p=pts[i];
-        // offset perpendicular to direction
-        let dx=0,dy=off;
-        if(i<pts.length-1){
-          const nx=pts[i+1].x-p.x,ny=pts[i+1].y-p.y;
-          const len=Math.hypot(nx,ny)||1;
-          dx=-ny/len*off;dy=nx/len*off;
-        }
-        if(i===0)cx.moveTo(p.x+dx,p.y+dy);
-        else cx.lineTo(p.x+dx,p.y+dy);
-      }
-      cx.stroke();
-    }
-  }
-
-  // current rake being drawn
-  if(raking&&currentRake&&currentRake.points.length>1){
-    const pts=currentRake.points;
-    cx.strokeStyle='rgba(140,120,90,.3)';cx.lineWidth=3;cx.lineCap='round';
-    cx.beginPath();cx.moveTo(pts[0].x,pts[0].y);
-    for(let i=1;i<pts.length;i++){
-      const p=pts[i],pp=pts[i-1];
-      cx.quadraticCurveTo(pp.x,pp.y,(pp.x+p.x)/2,(pp.y+p.y)/2);
-    }
-    cx.stroke();
-  }
-}
-
-function drawStones(){
-  for(const s of stones){
-    cx.save();cx.translate(s.x,s.y);cx.rotate(s.rot);
-    // shadow
-    cx.fillStyle='rgba(0,0,0,.2)';
-    cx.beginPath();cx.ellipse(2,3,s.r*1.1,s.r*.7,0,0,Math.PI*2);cx.fill();
-    // body
-    const g=cx.createRadialGradient(-s.r*.2,-s.r*.2,0,0,0,s.r);
-    g.addColorStop(0,`rgba(${90+s.shade*40},${85+s.shade*35},${80+s.shade*30},1)`);
-    g.addColorStop(1,`rgba(${50+s.shade*20},${48+s.shade*18},${45+s.shade*15},1)`);
-    cx.fillStyle=g;
-    cx.beginPath();cx.ellipse(0,0,s.r,s.r*.65,0,0,Math.PI*2);cx.fill();
-    // specular highlight
-    cx.fillStyle='rgba(255,255,245,.15)';
-    cx.beginPath();cx.ellipse(-s.r*.2,-s.r*.15,s.r*.3,s.r*.15,-.3,0,Math.PI*2);cx.fill();
-    cx.restore();
-
-    // concentric rake lines around stone
-    cx.strokeStyle='rgba(160,140,110,.1)';cx.lineWidth=.6;
-    for(let ring=1;ring<=3;ring++){
-      const rr=s.r+ring*7;
-      cx.beginPath();cx.ellipse(s.x,s.y,rr,rr*.65,s.rot,0,Math.PI*2);cx.stroke();
-    }
-  }
-}
-
-function drawPool(){
-  if(stones.length<3)return;
-  poolAlpha=Math.min(1,poolAlpha+.005*speed);
-  const px=GX+GW*.85,py=GY+GH*.8,pr=Math.min(GW,GH)*.08;
-  cx.globalAlpha=poolAlpha;
-  // dark water
-  const g=cx.createRadialGradient(px,py,0,px,py,pr);
-  g.addColorStop(0,'#1a2a30');g.addColorStop(.7,'#1a2520');g.addColorStop(1,'rgba(26,37,32,0)');
-  cx.fillStyle=g;cx.beginPath();cx.arc(px,py,pr,0,Math.PI*2);cx.fill();
-  // ripple rings
-  cx.strokeStyle='rgba(200,220,230,.08)';cx.lineWidth=.5;
-  for(let i=0;i<3;i++){
-    const rr=pr*(.3+((T*speed*.3+i*.33)%1)*.7);
-    const a=1-((T*speed*.3+i*.33)%1);
-    cx.globalAlpha=poolAlpha*a*.3;
-    cx.beginPath();cx.arc(px,py,rr,0,Math.PI*2);cx.stroke();
-  }
-  cx.globalAlpha=1;
-}
-
-function drawRipples(){
-  for(const r of ripples){
-    const age=T-r.born;
-    r.r=age*80;r.alpha=Math.max(0,.4-age*.15);
-    if(r.alpha<=0)continue;
-    cx.strokeStyle=`rgba(160,140,110,${r.alpha})`;cx.lineWidth=1;
-    cx.beginPath();cx.arc(r.x,r.y,r.r,0,Math.PI*2);cx.stroke();
-  }
-}
-
-function drawStillnessGlow(){
-  if(stillTime<5/speed)return;
-  const intensity=Math.min(1,(stillTime-5/speed)/(15/speed));
-  // golden light sweep
-  const lx=GX+GW*(.3+Math.sin(T*speed*.15)*.25);
-  const ly=GY+GH*.3;
-  const g=cx.createRadialGradient(lx,ly,0,lx,ly,GW*.5);
-  g.addColorStop(0,`rgba(255,220,150,${intensity*.06})`);
-  g.addColorStop(1,'rgba(255,220,150,0)');
-  cx.fillStyle=g;cx.fillRect(GX,GY,GW,GH);
-
-  // message
-  if(intensity>.5&&!msgShown){
-    msgShown=true;
-    $('msg').style.color='#c4a97d66';
-    $('msg').textContent='nothing to fix.';
-  }
-}
-
-function drawFinalMessage(){
-  if(totalStillTime<180/speed||msgShown)return;
-  // this won't typically show if stillness message already showed
-}
-
-// ---------- update ----------
-function update(dt){
-  // fade old rake lines
-  for(const line of rakeLines)line.age+=dt;
-  // remove very old lines (keep last 20)
-  while(rakeLines.length>20)rakeLines.shift();
-
-  // clean up dead ripples
-  for(let i=ripples.length-1;i>=0;i--)if(ripples[i].alpha<=0)ripples.splice(i,1);
-
-  // stillness tracking
-  stillTime+=dt;
-  if(stillTime>2/speed)disturbed=false;
-  if(stillTime>5/speed)totalStillTime+=dt;
-
-  // reset message if moving
-  if(stillTime<2/speed&&msgShown){
-    msgShown=false;
-    $('msg').style.color='#c4a97d00';
-  }
-
-  // singing bowl on long stillness
-  if(totalStillTime>30/speed&&!bowlTimeout){
-    bowlTimeout=true;bowlSound();
-    setTimeout(()=>{bowlTimeout=false},20000/speed);
-  }
-
-  // wind audio swell during stillness
-  if(AC&&windG){
-    const target=stillTime>5/speed?Math.min(.08,.03+totalStillTime*.001):.03;
-    windG.gain.setTargetAtTime(target,AC.currentTime,.5);
-  }
-}
-
-// ---------- main loop ----------
-let last=performance.now();
-function loop(now){
-  const dt=Math.min(.05,(now-last)/1000)*speed;last=now;T+=dt;
-  update(dt);
-
-  // background
-  cx.fillStyle='#1a1410';cx.fillRect(0,0,W,H);
-
-  // clip to garden for sand drawing
-  drawWoodFrame();
+function drawFish(f){
   cx.save();
-  cx.beginPath();cx.rect(GX,GY,GW,GH);cx.clip();
-  drawSand();
-  drawRakeLines();
-  drawPool();
-  drawRipples();
-  drawStillnessGlow();
-  cx.restore();
-  drawStones();
+  cx.translate(f.x,f.y);
+  cx.rotate(f.angle);
 
-  window.__feels={stones:stones.length,rakeLines:rakeLines.length,stillSeconds:Math.round(totalStillTime/speed),disturbed};
-  requestAnimationFrame(loop);
+  const L=f.len, tailSwing=Math.sin(f.tailPhase)*.3;
+
+  // shadow
+  cx.globalAlpha=.08;
+  cx.fillStyle='#000';
+  cx.beginPath();
+  cx.ellipse(4,4,L*.6,L*.22,0,0,Math.PI*2);
+  cx.fill();
+  cx.globalAlpha=1;
+
+  // tail
+  cx.fillStyle=f.fin;
+  cx.beginPath();
+  cx.moveTo(-L*.4,0);
+  cx.quadraticCurveTo(-L*.7,L*.3*Math.sin(f.tailPhase),-L*.85,L*.25*Math.sin(f.tailPhase));
+  cx.quadraticCurveTo(-L*.7,0,-L*.85,-L*.25*Math.sin(f.tailPhase));
+  cx.closePath();cx.fill();
+
+  // body
+  cx.fillStyle=f.body;
+  cx.beginPath();
+  cx.ellipse(0,0,L*.5,L*.18,0,0,Math.PI*2);
+  cx.fill();
+
+  // spots
+  if(f.spots){
+    cx.fillStyle=f.spots;
+    cx.globalAlpha=.7;
+    cx.beginPath();cx.ellipse(L*.1,L*.05,L*.12,L*.08,-.2,0,Math.PI*2);cx.fill();
+    cx.beginPath();cx.ellipse(-L*.15,-L*.04,L*.08,L*.06,.3,0,Math.PI*2);cx.fill();
+    cx.globalAlpha=1;
+  }
+
+  // dorsal highlight
+  cx.strokeStyle='rgba(255,255,240,.15)';cx.lineWidth=1;
+  cx.beginPath();cx.moveTo(L*.3,0);cx.quadraticCurveTo(0,-L*.05,-L*.2,0);cx.stroke();
+
+  // eye
+  cx.fillStyle='#1a1a18';
+  cx.beginPath();cx.arc(L*.35,L*.04,1.5,0,Math.PI*2);cx.fill();
+
+  // pectoral fins
+  cx.fillStyle=f.fin;cx.globalAlpha=.5;
+  const finAng=Math.sin(f.tailPhase*.7)*.15;
+  cx.beginPath();
+  cx.ellipse(L*.1,L*.15,L*.12,L*.04,finAng+.4,0,Math.PI*2);cx.fill();
+  cx.beginPath();
+  cx.ellipse(L*.1,-L*.15,L*.12,L*.04,-finAng-.4,0,Math.PI*2);cx.fill();
+  cx.globalAlpha=1;
+
+  cx.restore();
+}
+
+function drawLilyPad(p){
+  cx.save();
+  cx.translate(p.x,p.y);
+  cx.rotate(p.rot);
+
+  // shadow
+  cx.globalAlpha=.1;
+  cx.fillStyle='#000';
+  cx.beginPath();cx.arc(2,2,p.r,0,Math.PI*2);cx.fill();
+  cx.globalAlpha=1;
+
+  // pad
+  cx.fillStyle='#1a4a20';
+  cx.beginPath();
+  cx.moveTo(0,0);
+  cx.arc(0,0,p.r,p.notch+.15,p.notch+Math.PI*2-.15);
+  cx.closePath();cx.fill();
+
+  // veins
+  cx.strokeStyle='#2a5a30';cx.lineWidth=.5;
+  for(let i=0;i<6;i++){
+    const a=p.notch+.3+i*(Math.PI*2-.6)/5;
+    cx.beginPath();cx.moveTo(0,0);
+    cx.lineTo(Math.cos(a)*p.r*.85,Math.sin(a)*p.r*.85);cx.stroke();
+  }
+
+  // rim highlight
+  cx.strokeStyle='rgba(100,180,100,.15)';cx.lineWidth=1;
+  cx.beginPath();cx.arc(0,0,p.r-.5,p.notch+.3,p.notch+Math.PI);cx.stroke();
+
+  // flower
+  if(p.hasFlower){
+    cx.fillStyle='#f0c0d0';
+    for(let i=0;i<5;i++){
+      const a=i*Math.PI*2/5+T*.05;
+      cx.beginPath();
+      cx.ellipse(Math.cos(a)*5,Math.sin(a)*5,5,3,a,0,Math.PI*2);
+      cx.fill();
+    }
+    cx.fillStyle='#e8d040';
+    cx.beginPath();cx.arc(0,0,2.5,0,Math.PI*2);cx.fill();
+  }
+
+  cx.restore();
+}
+
+function drawPetal(p){
+  cx.save();
+  cx.translate(p.x,p.y);
+  cx.rotate(p.rot);
+  cx.globalAlpha=p.alpha*.7;
+  cx.fillStyle=`hsl(${p.hue},${p.sat}%,80%)`;
+  cx.beginPath();
+  cx.ellipse(0,0,p.size,p.size*.5,0,0,Math.PI*2);
+  cx.fill();
+  cx.globalAlpha=1;
+  cx.restore();
+}
+
+function drawRipple(r){
+  cx.globalAlpha=r.alpha*.3;
+  cx.strokeStyle='#b8dce8';
+  cx.lineWidth=1;
+  cx.beginPath();cx.arc(r.x,r.y,r.r,0,Math.PI*2);cx.stroke();
+  if(r.r>8){cx.beginPath();cx.arc(r.x,r.y,r.r*.6,0,Math.PI*2);cx.stroke()}
+  cx.globalAlpha=1;
+}
+
+function showMsg(text){
+  const el=document.getElementById('msg');
+  el.textContent=text;
+  el.style.color='#b8dce8aa';
+}
+
+// Update
+let lastTime=0,petalTimer=0,bloopTimer=0;
+function update(ts){
+  const raw=(ts-lastTime)/1000;
+  const dt=Math.min(raw,.05)*speed;
+  lastTime=ts;T+=dt;
+
+  // stillness
+  const dx=mx-lastMx,dy=my-lastMy;
+  const moved=Math.abs(dx)+Math.abs(dy)>2;
+  if(!moved&&mouseIn){stillTime+=dt;totalStill+=dt}else{stillTime=0}
+  lastMx=mx;lastMy=my;
+
+  // fish AI
+  const fishGathered=stillTime>3/speed;
+  FISH.forEach(f=>{
+    f.tailPhase+=dt*3;
+    f.turnT+=dt;
+
+    if(f.turnT>f.turnInterval){
+      f.turnT=0;f.turnInterval=3+Math.random()*4;
+      f.tx=(Math.random()-.5)*W*.4;f.ty=(Math.random()-.5)*H*.4;
+    }
+
+    // target
+    let targetX=W/2+f.tx, targetY=H/2+f.ty;
+
+    if(fishGathered&&mouseIn){
+      // approach cursor
+      const ang=Math.atan2(f.y-my,f.x-mx);
+      const dist=35+FISH.indexOf(f)*12;
+      targetX=mx+Math.cos(ang+T*.1*FISH.indexOf(f))*dist;
+      targetY=my+Math.sin(ang+T*.1*FISH.indexOf(f))*dist;
+      f.approaching=true;
+      if(Math.random()<.001*speed)playBloop();
+    }else{
+      f.approaching=false;
+    }
+
+    if(moved&&mouseIn){
+      // scatter gently
+      const ang=Math.atan2(f.y-my,f.x-mx);
+      const d=Math.hypot(f.x-mx,f.y-my);
+      if(d<150){
+        f.vx+=Math.cos(ang)*.02;
+        f.vy+=Math.sin(ang)*.02;
+      }
+    }
+
+    // ripple avoidance
+    RIPPLES.forEach(r=>{
+      const d=Math.hypot(f.x-r.x,f.y-r.y);
+      if(Math.abs(d-r.r)<30&&r.alpha>.3){
+        const ang=Math.atan2(f.y-r.y,f.x-r.x);
+        f.vx+=Math.cos(ang)*.01;f.vy+=Math.sin(ang)*.01;
+      }
+    });
+
+    // steer toward target
+    const toX=targetX-f.x,toY=targetY-f.y;
+    const dist=Math.hypot(toX,toY);
+    if(dist>5){
+      const s=f.approaching?.08:.03;
+      f.vx+=toX/dist*s*dt;f.vy+=toY/dist*s*dt;
+    }
+
+    // limit speed
+    const spd=Math.hypot(f.vx,f.vy);
+    const maxSpd=f.approaching?.6:.4;
+    if(spd>maxSpd){f.vx*=maxSpd/spd;f.vy*=maxSpd/spd}
+
+    // damping
+    f.vx*=.995;f.vy*=.995;
+
+    f.x+=f.vx*dt*60;f.y+=f.vy*dt*60;
+
+    // bounds
+    const m=50;
+    if(f.x<m)f.vx+=.02;if(f.x>W-m)f.vx-=.02;
+    if(f.y<m)f.vy+=.02;if(f.y>H-m)f.vy-=.02;
+
+    // angle follows velocity
+    const targetAngle=Math.atan2(f.vy,f.vx);
+    let da=targetAngle-f.angle;
+    while(da>Math.PI)da-=Math.PI*2;while(da<-Math.PI)da+=Math.PI*2;
+    f.angle+=da*.05;
+  });
+
+  // petals
+  petalTimer+=dt;
+  if(petalTimer>2/speed&&PETALS.length<18){petalTimer=0;addPetal()}
+  PETALS.forEach(p=>{
+    if(!p.floating){
+      p.y+=p.vy*dt*60;p.x+=p.vx*dt*60;p.rot+=p.rotS*dt*60;
+      if(p.y>H*.15+Math.random()*H*.7){p.floating=true;p.vy=.02;p.vx*=.3}
+    }else{
+      p.x+=p.vx*dt*60;p.y+=Math.sin(T+p.x*.01)*.02;p.rot+=p.rotS*.3*dt*60;
+      p.sinkT+=dt;
+      if(p.sinkT>12/speed)p.alpha-=dt*.3;
+    }
+  });
+  for(let i=PETALS.length-1;i>=0;i--)if(PETALS[i].alpha<=0)PETALS.splice(i,1);
+
+  // ripples
+  RIPPLES.forEach(r=>{r.r+=dt*40;r.alpha=1-r.r/r.maxR});
+  for(let i=RIPPLES.length-1;i>=0;i--)if(RIPPLES[i].alpha<=0)RIPPLES.splice(i,1);
+
+  // rain
+  if(totalStill>60/speed&&!rainOn){rainOn=true;rainT=0}
+  if(rainOn){
+    rainT+=dt;
+    if(Math.random()<.3*speed){
+      const rx=Math.random()*W,ry=Math.random()*H;
+      addRipple(rx,ry,2);
+      if(Math.random()<.1)playDrop();
+    }
+  }
+
+  // stillness messages
+  if(stillTime>30/speed&&msgPhase===0){msgPhase=1;showMsg('they came to you.')}
+  if(stillTime>15/speed&&msgPhase===0){playBowl()}
+  if(totalStill>120/speed&&msgPhase===1){msgPhase=2;showMsg("you didn't chase anything. you just waited. and it arrived.")}
+
+  // lily pad rotation
+  PADS.forEach(p=>{p.rot+=p.rotSpeed*dt*60});
+
+  // bloops
+  bloopTimer+=dt;
+  if(bloopTimer>6/speed&&fishGathered){bloopTimer=0;playBloop()}
+
+  // __feels
+  window.__feels={
+    fish:FISH.length,ripples:RIPPLES.length,petals:PETALS.length,
+    stillSeconds:Math.round(totalStill),fishGathered,
+    rakeLines:0,stones:0
+  };
+}
+
+function draw(){
+  drawWater();
+
+  // golden shimmer when still
+  if(stillTime>15/speed){
+    const a=Math.min((stillTime*speed-15)/15,.12);
+    cx.globalAlpha=a;
+    const sg=cx.createRadialGradient(mx,my,0,mx,my,200);
+    sg.addColorStop(0,'#d4a04030');sg.addColorStop(1,'transparent');
+    cx.fillStyle=sg;cx.fillRect(0,0,W,H);
+    cx.globalAlpha=1;
+  }
+
+  // fish (under lily pads)
+  FISH.forEach(drawFish);
+
+  // lily pads
+  PADS.forEach(drawLilyPad);
+
+  // petals
+  PETALS.forEach(drawPetal);
+
+  // ripples
+  RIPPLES.forEach(drawRipple);
+}
+
+function loop(ts){
+  update(ts);draw();requestAnimationFrame(loop);
 }
 requestAnimationFrame(loop);
 </script></body></html>
