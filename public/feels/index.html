@@ -46,6 +46,17 @@ a.card.vertigo{background:linear-gradient(180deg,#8ab4d4 0%,#c4d8e8 30%,#404048 
 .vertigo::after{content:"";position:absolute;bottom:0;left:0;right:0;height:69%;background:repeating-linear-gradient(0deg,transparent,transparent 18px,#ffffff08 18px,#ffffff08 19px),repeating-linear-gradient(90deg,transparent,transparent 30px,#ffffff06 30px,#ffffff06 31px);pointer-events:none}
 .vertigo:hover{transform:translateY(-6px) rotate(1deg) !important}
 .vertigo h2{font-weight:600}
+a.card.melancholy{background:linear-gradient(170deg,#101418,#181c24 40%,#101420);color:#8898b0}
+.melancholy::after{content:"";position:absolute;inset:0;background:radial-gradient(circle at 30% 70%,#d4a04010,transparent 40%),radial-gradient(circle at 70% 40%,#d4a04008,transparent 50%);pointer-events:none}
+.melancholy h2{font-weight:300;font-style:italic}
+a.card.euphoria{background:linear-gradient(135deg,#3a3a3a,#4a4a4a 49%,#d4a040 50%,#f0c860);color:#1a1210}
+.euphoria h2{font-weight:800}
+.euphoria:hover{animation:j .2s infinite}
+a.card.shame{background:radial-gradient(circle at 50% 50%,#2a2a28,#0a0a08 70%);color:#e8e0c8}
+.shame::after{content:"";position:absolute;inset:0;background:radial-gradient(circle at 50% 40%,#ffffff10,transparent 30%);pointer-events:none}
+.shame h2{font-weight:300;letter-spacing:.02em}
+#more3{display:block;margin:24px auto 0;background:none;border:1px solid #3a3650;color:#a7a2b8;font:14px/1 ui-sans-serif,system-ui;padding:10px 24px;border-radius:99px;cursor:pointer;transition:all .3s}
+#more3:hover{border-color:#8c87a0;color:#e9e6f2;transform:scale(1.04)}
 #more2{display:block;margin:24px auto 0;background:none;border:1px solid #3a3650;color:#a7a2b8;font:14px/1 ui-sans-serif,system-ui;padding:10px 24px;border-radius:99px;cursor:pointer;transition:all .3s}
 #more2:hover{border-color:#8c87a0;color:#e9e6f2;transform:scale(1.04)}
 section{margin-top:56px}
@@ -86,21 +97,28 @@ h3{font:600 13px/1 ui-sans-serif,system-ui;text-transform:uppercase;letter-spaci
   <a class="card envy" href="envy/"><h2>envy</h2><div class="t">feed</div><p>Everyone's doing better than you. Keep scrolling.</p><button class="vote" data-toy="envy"><span class="h">&#9825;</span><span class="vc"></span></button><span class="count"></span></a>
   <a class="card vertigo" href="vertigo/"><h2>vertigo</h2><div class="t">down</div><p>Look over the edge. You already know you shouldn't.</p><button class="vote" data-toy="vertigo"><span class="h">&#9825;</span><span class="vc"></span></button><span class="count"></span></a>
 </div>
+<button id="more3" class="hidden" onclick="reveal3()">there's still more</button>
+<div class="cards hidden" id="cards4">
+  <a class="card melancholy" href="melancholy/"><h2>melancholy</h2><div class="t">rain</div><p>A window. A phone. A message you never answered.</p><button class="vote" data-toy="melancholy"><span class="h">&#9825;</span><span class="vc"></span></button><span class="count"></span></a>
+  <a class="card euphoria" href="euphoria/"><h2>euphoria</h2><div class="t">break</div><p>Hold on. It gets worse before it gets better. Don't let go.</p><button class="vote" data-toy="euphoria"><span class="h">&#9825;</span><span class="vc"></span></button><span class="count"></span></a>
+  <a class="card shame" href="shame/"><h2>shame</h2><div class="t">seen</div><p>The spotlight is on you. Everyone is waiting.</p><button class="vote" data-toy="shame"><span class="h">&#9825;</span><span class="vc"></span></button><span class="count"></span></a>
+</div>
 <section><h3>Every emotion we considered</h3><div class="list" id="L"></div></section>
 </main>
 <script>
 const all="joy sadness fear anger disgust surprise trust anticipation awe wonder elation glee delight amusement contentment serenity relief gratitude pride triumph love tenderness adoration admiration hope inspiration interest curiosity fascination euphoria bliss smugness schadenfreude mischief nostalgia compersion kama-muta dread anxiety terror panic unease uncanny paranoia horror grief melancholy loneliness longing saudade despair shame guilt embarrassment humiliation envy jealousy resentment contempt rage frustration irritation boredom ennui disappointment regret revulsion cringe overwhelm helplessness vertigo sonder liminality frisson tingles cuteness-aggression l'appel-du-vide morbid-curiosity anticipatory-nostalgia hiraeth ambivalence flow overview-effect".split(" ");
-const picks=new Set(["awe","dread","glee","nostalgia","rage","tenderness","serenity","envy","vertigo"]);
+const picks=new Set(["awe","dread","glee","nostalgia","rage","tenderness","serenity","envy","vertigo","melancholy","euphoria","shame"]);
 L.innerHTML=all.map(e=>`<span class="${picks.has(e)?'pick':''}">${e.replace(/-/g,' ')}</span>`).join("");
 function reveal(){document.getElementById('more').style.display='none';const c2=document.getElementById('cards2');c2.classList.remove('hidden');c2.classList.add('reveal');document.getElementById('more2').classList.remove('hidden')}
-function reveal2(){document.getElementById('more2').style.display='none';const c3=document.getElementById('cards3');c3.classList.remove('hidden');c3.classList.add('reveal')}
+function reveal2(){document.getElementById('more2').style.display='none';const c3=document.getElementById('cards3');c3.classList.remove('hidden');c3.classList.add('reveal');document.getElementById('more3').classList.remove('hidden')}
+function reveal3(){document.getElementById('more3').style.display='none';const c4=document.getElementById('cards4');c4.classList.remove('hidden');c4.classList.add('reveal')}
 </script>
 <script type="module">
 import{initializeApp}from"https://www.gstatic.com/firebasejs/13.5.1/firebase-app.js";
 import{getFirestore,doc,getDoc,setDoc,increment}from"https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js";
 const app=initializeApp({apiKey:"AIzaSyBIjanK6kHdtbHHYXT8bODZSvIqfsgXEEk",authDomain:"feels-1fe44.firebaseapp.com",projectId:"feels-1fe44",storageBucket:"feels-1fe44.firebasestorage.app",messagingSenderId:"411152344735",appId:"1:411152344735:web:efa44437f55bba14a364aa"});
 const db=getFirestore(app);
-const toys=["awe","dread","glee","nostalgia","rage","tenderness","serenity","envy","vertigo"];
+const toys=["awe","dread","glee","nostalgia","rage","tenderness","serenity","envy","vertigo","melancholy","euphoria","shame"];
 // load counts
 const cls4toy=t=>t==='tenderness'?'tender':t;
 for(const t of toys){try{const snap=await getDoc(doc(db,"feels",t));if(snap.exists()){const n=snap.data().clicks||0;const el=document.querySelector(`.${cls4toy(t)} .count`);if(el)el.textContent=n+' pick'+(n===1?'':'s')}}catch(e){}}
