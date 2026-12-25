@@ -1,0 +1,339 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>melancholy — rain</title>
+<style>
+*{margin:0;box-sizing:border-box}
+body{background:#0a0c12;overflow:hidden;cursor:default;font-family:ui-sans-serif,system-ui,-apple-system,sans-serif}
+canvas{display:block}
+#back{position:fixed;top:14px;left:16px;color:#8899aa88;text-decoration:none;font:14px/1 ui-sans-serif,system-ui;z-index:20;letter-spacing:.02em}
+#back:hover{color:#aabbcc}
+#phone{position:fixed;bottom:24px;right:24px;width:220px;background:#1a1a1e;border-radius:18px;box-shadow:0 4px 30px #00000066;z-index:10;overflow:hidden;border:1px solid #333;font-size:13px;color:#e8e8e8;opacity:0;transition:opacity .6s}
+#phone.on{opacity:1}
+#pbar{background:#222;padding:5px 12px;font-size:10px;color:#888;display:flex;justify-content:space-between;border-radius:18px 18px 0 0}
+#pname{background:#2a2a2e;padding:6px 12px;font-size:11px;color:#aaa;text-align:center;border-bottom:1px solid #333}
+#msgs{max-height:200px;overflow-y:auto;padding:8px 10px;display:flex;flex-direction:column;gap:4px;scrollbar-width:thin;scrollbar-color:#444 transparent}
+.msg{max-width:80%;padding:6px 10px;border-radius:14px;font-size:12px;line-height:1.35;word-wrap:break-word}
+.msg.them{align-self:flex-start;background:#3a3a3e;color:#e8e8e8;border-bottom-left-radius:4px}
+.msg.you{align-self:flex-end;background:#2563eb;color:#fff;border-bottom-right-radius:4px}
+.msg .ts{font-size:9px;color:#888;margin-top:2px;display:block}
+.msg.you .ts{color:#a8c4f0}
+#read{font-size:9px;color:#666;text-align:right;padding:0 10px 2px;margin-top:-2px}
+#typebox{display:flex;border-top:1px solid #333;padding:6px 8px;gap:6px;align-items:center}
+#typebox input{flex:1;background:#2a2a2e;border:none;border-radius:14px;padding:6px 10px;font-size:12px;color:#e8e8e8;outline:none}
+#typebox input::placeholder{color:#666}
+#typebox button{background:none;border:none;color:#2563eb;font-size:14px;cursor:pointer;padding:2px 4px}
+#typebox button.dead{color:#444;cursor:default}
+</style></head><body>
+<a id="back" href="../">← feels</a>
+<canvas id="c"></canvas>
+<div id="phone">
+  <div id="pbar"><span id="clock"></span><span>47d ago</span></div>
+  <div id="pname">them</div>
+  <div id="msgs"></div>
+  <div id="read"></div>
+  <div id="typebox"><input id="inp" placeholder="iMessage" autocomplete="off"><button id="send">↑</button></div>
+</div>
+<script>
+const C=document.getElementById('c'),X=C.getContext('2d');
+const SP=parseFloat(new URLSearchParams(location.search).get('speed'))||1;
+let W,H,dpr,T=0,mx=-1,my=-1,mdown=false;
+const drops=[],bokeh=[],fog=[],petals=[];
+let fogAlpha=0,fogPhase=0,fogT=0,fogCanvas,fogCtx;
+let typed=0,dead=false,fogDrawn=false,audioOn=false;
+let pianoT=0,pianoPlayed=false;
+let msgT=0,fogMsgIdx=0,fogMsg='some people stay gone.'.split('');
+let fogMsgShown='',fogMsgDone=false;
+
+function resize(){
+  dpr=devicePixelRatio;W=innerWidth;H=innerHeight;
+  C.width=W*dpr;C.height=H*dpr;C.style.width=W+'px';C.style.height=H+'px';
+  X.setTransform(dpr,0,0,dpr,0,0);
+  fogCanvas=document.createElement('canvas');fogCanvas.width=W;fogCanvas.height=H;
+  fogCtx=fogCanvas.getContext('2d');
+  initBokeh();
+}
+
+function initBokeh(){
+  bokeh.length=0;
+  for(let i=0;i<60;i++){
+    bokeh.push({
+      x:Math.random()*W,y:Math.random()*H,
+      r:3+Math.random()*18,
+      c:`hsla(${30+Math.random()*30},${60+Math.random()*30}%,${50+Math.random()*30}%,${.08+Math.random()*.15})`,
+      drift:(.2+Math.random()*.5)*(Math.random()<.5?1:-1)
+    });
+  }
+  for(let i=0;i<20;i++){
+    bokeh.push({
+      x:Math.random()*W,y:Math.random()*H,
+      r:1+Math.random()*5,
+      c:`hsla(0,0%,${70+Math.random()*30}%,${.06+Math.random()*.1})`,
+      drift:(.1+Math.random()*.3)*(Math.random()<.5?1:-1)
+    });
+  }
+}
+
+function spawnDrop(){
+  drops.push({
+    x:Math.random()*W,y:-5,
+    speed:1.5+Math.random()*3,
+    size:.6+Math.random()*1.2,
+    drift:(Math.random()-.5)*.3,
+    stuck:Math.random()<.08,
+    stuckT:0,
+    trail:[]
+  });
+}
+
+// Audio
+let actx,rainNode,thunderGain;
+function initAudio(){
+  if(audioOn)return;audioOn=true;
+  actx=new(window.AudioContext||window.webkitAudioContext)();
+  // Rain noise
+  const buf=actx.createBuffer(1,actx.sampleRate*2,actx.sampleRate);
+  const d=buf.getChannelData(0);
+  for(let i=0;i<d.length;i++)d[i]=(Math.random()*2-1)*.3;
+  rainNode=actx.createBufferSource();rainNode.buffer=buf;rainNode.loop=true;
+  const lp=actx.createBiquadFilter();lp.type='lowpass';lp.frequency.value=800;
+  const g=actx.createGain();g.gain.value=.12;
+  rainNode.connect(lp).connect(g).connect(actx.destination);
+  rainNode.start();
+  // Thunder gain for occasional rumbles
+  thunderGain=actx.createGain();thunderGain.gain.value=0;
+  thunderGain.connect(actx.destination);
+  // Phone buzz
+  setTimeout(()=>{
+    const o=actx.createOscillator();o.frequency.value=120;
+    const g2=actx.createGain();g2.gain.setValueAtTime(.06,actx.currentTime);
+    g2.gain.exponentialRampToValueAtTime(.001,actx.currentTime+.3);
+    o.connect(g2).connect(actx.destination);o.start();o.stop(actx.currentTime+.3);
+  },800);
+}
+
+function playThunder(){
+  if(!actx)return;
+  const o=actx.createOscillator();o.type='sawtooth';o.frequency.value=40+Math.random()*30;
+  const g=actx.createGain();g.gain.setValueAtTime(.03,actx.currentTime);
+  g.gain.exponentialRampToValueAtTime(.001,actx.currentTime+2);
+  const lp=actx.createBiquadFilter();lp.type='lowpass';lp.frequency.value=100;
+  o.connect(lp).connect(g).connect(actx.destination);o.start();o.stop(actx.currentTime+2.5);
+}
+
+function playPiano(){
+  if(!actx||pianoPlayed)return;pianoPlayed=true;
+  const notes=[261.6,329.6,392,523.3,392,329.6];
+  notes.forEach((f,i)=>{
+    setTimeout(()=>{
+      const o=actx.createOscillator();o.type='sine';o.frequency.value=f;
+      const g=actx.createGain();g.gain.setValueAtTime(.02,actx.currentTime);
+      g.gain.exponentialRampToValueAtTime(.001,actx.currentTime+2);
+      o.connect(g).connect(actx.destination);o.start();o.stop(actx.currentTime+2.5);
+    },i*800);
+  });
+}
+
+// Messages
+const conversation=[
+  {who:'them',text:'hey',ago:'4 months'},
+  {who:'you',text:'hey! wow hi',ago:'4 months'},
+  {who:'them',text:'how are you? it\'s been forever',ago:'4 months'},
+  {who:'you',text:'i know. i\'m good. you?',ago:'4 months'},
+  {who:'them',text:'good. yeah. busy.',ago:'4 months'},
+  {who:'them',text:'thinking about you today',ago:'3 months'},
+  {who:'you',text:'really?',ago:'3 months'},
+  {who:'them',text:'yeah. the rain reminded me',ago:'3 months'},
+  {who:'you',text:'it\'s raining here too',ago:'3 months'},
+  {who:'them',text:'happy birthday :)',ago:'3 months'},
+  {who:'you',text:'you remembered',ago:'3 months'},
+  {who:'them',text:'of course i did',ago:'3 months'},
+  {who:'you',text:'thank you. that means a lot',ago:'3 months'},
+  {who:'them',text:'how\'s the new place?',ago:'2 months'},
+  {who:'you',text:'quiet. nice though',ago:'2 months'},
+  {who:'you',text:'different',ago:'2 months'},
+  {who:'them',text:'just saw that cafe we went to. it\'s closed now',ago:'2 months'},
+  {who:'you',text:'no way. which one?',ago:'2 months'},
+  {who:'them',text:'the one with the bad espresso and the good light',ago:'2 months'},
+  {who:'you',text:'i loved that place',ago:'2 months'},
+  {who:'them',text:'haha that\'s so us',ago:'2 months'},
+  {who:'them',text:'loving things that weren\'t actually good',ago:'2 months'},
+  {who:'you',text:'i miss that',ago:'7 weeks'},
+  {who:'them',text:'i miss you too. call me when you\'re free?',ago:'47 days'},
+];
+
+function buildMessages(){
+  const el=document.getElementById('msgs');
+  el.innerHTML='';
+  conversation.forEach(m=>{
+    const d=document.createElement('div');
+    d.className='msg '+m.who;
+    d.innerHTML=m.text+'<span class="ts">'+m.ago+'</span>';
+    el.appendChild(d);
+  });
+  document.getElementById('read').textContent='Read 47d ago';
+  el.scrollTop=el.scrollHeight;
+}
+
+function updateClock(){
+  const now=new Date();
+  const h=now.getHours(),m=now.getMinutes();
+  document.getElementById('clock').textContent=
+    (h%12||12)+':'+(m<10?'0':'')+m+(h<12?' AM':' PM');
+}
+
+// Input handling
+document.getElementById('send').addEventListener('click',trySend);
+document.getElementById('inp').addEventListener('keydown',e=>{if(e.key==='Enter')trySend()});
+function trySend(){
+  if(dead)return;
+  const inp=document.getElementById('inp');
+  if(!inp.value.trim())return;
+  typed++;
+  inp.value='';
+  if(typed>=3){dead=true;inp.placeholder='';inp.disabled=true;
+    document.getElementById('send').classList.add('dead')}
+  else{inp.placeholder='iMessage'}
+}
+
+// Mouse/touch
+C.addEventListener('mousedown',e=>{initAudio();mdown=true;mx=e.clientX;my=e.clientY});
+C.addEventListener('mousemove',e=>{mx=e.clientX;my=e.clientY});
+C.addEventListener('mouseup',()=>mdown=false);
+C.addEventListener('touchstart',e=>{initAudio();mdown=true;mx=e.touches[0].clientX;my=e.touches[0].clientY;e.preventDefault()},{passive:false});
+C.addEventListener('touchmove',e=>{mx=e.touches[0].clientX;my=e.touches[0].clientY;e.preventDefault()},{passive:false});
+C.addEventListener('touchend',()=>mdown=false);
+window.addEventListener('click',initAudio,{once:true});
+
+function drawBokeh(){
+  for(const b of bokeh){
+    b.x+=b.drift*.02;
+    if(b.x<-b.r)b.x=W+b.r;if(b.x>W+b.r)b.x=-b.r;
+    X.beginPath();X.arc(b.x,b.y,b.r,0,Math.PI*2);
+    X.fillStyle=b.c;X.fill();
+  }
+}
+
+function updateDrops(dt){
+  if(Math.random()<.3+drops.length*.001)spawnDrop();
+  if(Math.random()<.15)spawnDrop();
+  for(let i=drops.length-1;i>=0;i--){
+    const d=drops[i];
+    if(d.stuck){d.stuckT+=dt;if(d.stuckT>3+Math.random()*5)d.stuck=false;continue}
+    d.y+=d.speed*60*dt;
+    d.x+=d.drift+Math.sin(d.y*.03)*.15;
+    d.trail.push({x:d.x,y:d.y,a:1});
+    if(d.trail.length>8)d.trail.shift();
+    for(let j=0;j<d.trail.length;j++)d.trail[j].a*=.85;
+    if(d.y>H+10)drops.splice(i,1);
+  }
+}
+
+function drawDrops(){
+  for(const d of drops){
+    // Trail
+    for(const t of d.trail){
+      X.globalAlpha=t.a*.15;
+      X.fillStyle='#8899aa';
+      X.fillRect(t.x-.3,t.y,0.6,2);
+    }
+    // Drop with refraction effect
+    X.globalAlpha=.5;
+    const grad=X.createRadialGradient(d.x-.3*d.size,d.y-.3*d.size,0,d.x,d.y,d.size*2);
+    grad.addColorStop(0,'rgba(200,210,220,.7)');
+    grad.addColorStop(.5,'rgba(255,220,160,.3)');
+    grad.addColorStop(1,'rgba(100,120,140,.1)');
+    X.fillStyle=grad;
+    X.beginPath();X.ellipse(d.x,d.y,d.size*1.2,d.size*2,0,0,Math.PI*2);X.fill();
+    // Bright refraction dot
+    X.globalAlpha=.6;
+    X.fillStyle='rgba(255,240,200,.5)';
+    X.beginPath();X.arc(d.x-.3,d.y-.5,d.size*.4,0,Math.PI*2);X.fill();
+  }
+  X.globalAlpha=1;
+}
+
+function updateFog(dt){
+  fogT+=dt*SP;
+  // Fog cycle: build up, stay, fade
+  if(fogPhase===0){
+    fogAlpha+=dt*.03*SP;
+    if(fogAlpha>=.45){fogPhase=1;fogT=0}
+  }else if(fogPhase===1){
+    // Stay for drawing
+    if(fogT>8/SP){fogPhase=2;fogT=0}
+  }else{
+    fogAlpha-=dt*.06*SP;
+    if(fogAlpha<=0){fogAlpha=0;fogPhase=0;fogT=0;
+      fogCtx.clearRect(0,0,W,H);fogDrawn=false;fogMsgShown='';fogMsgIdx=0;fogMsgDone=false}
+  }
+  // Drawing in fog
+  if(mdown&&fogAlpha>.1&&my>H*.3){
+    fogCtx.globalCompositeOperation='destination-out';
+    fogCtx.beginPath();fogCtx.arc(mx,my,18,0,Math.PI*2);
+    fogCtx.fillStyle='rgba(0,0,0,.8)';fogCtx.fill();
+    fogCtx.globalCompositeOperation='source-over';
+    fogDrawn=true;
+  }
+}
+
+function drawFog(){
+  if(fogAlpha<=0)return;
+  // Render fog to fogCanvas
+  fogCtx.globalCompositeOperation='source-over';
+  // Build base fog from bottom
+  const fogH=H*.7;
+  const grad=fogCtx.createLinearGradient(0,H-fogH,0,H);
+  grad.addColorStop(0,'rgba(0,0,0,0)');
+  grad.addColorStop(.3,'rgba(180,190,200,.03)');
+  grad.addColorStop(1,'rgba(180,190,200,.05)');
+  fogCtx.fillStyle=grad;fogCtx.fillRect(0,H-fogH,W,fogH);
+  // Draw fog overlay
+  X.globalAlpha=fogAlpha;
+  X.drawImage(fogCanvas,0,0);
+  // Fog message after 90s
+  if(T>90/SP&&!fogMsgDone&&fogAlpha>.2){
+    msgT+=1/60*SP;
+    if(msgT>.4&&fogMsgIdx<fogMsg.length){
+      fogMsgShown+=fogMsg[fogMsgIdx];fogMsgIdx++;msgT=0;
+    }
+    if(fogMsgIdx>=fogMsg.length)fogMsgDone=true;
+    X.globalAlpha=fogAlpha*.8;
+    X.font='italic 24px ui-serif,Georgia,serif';X.fillStyle='#c8d0d8';
+    X.textAlign='center';
+    X.fillText(fogMsgShown,W/2,H*.6);
+  }
+  X.globalAlpha=1;
+}
+
+function frame(ts){
+  const dt=Math.min(1/30,1/60);
+  T+=dt*SP;
+  X.clearRect(0,0,W,H);
+  // Dark base
+  X.fillStyle='#0a0c14';X.fillRect(0,0,W,H);
+  // Bokeh city
+  drawBokeh();
+  // Glass tint
+  X.fillStyle='rgba(10,14,22,.55)';X.fillRect(0,0,W,H);
+  // Rain
+  updateDrops(dt);
+  drawDrops();
+  // Fog
+  updateFog(dt);
+  drawFog();
+  // Thunder
+  if(Math.random()<.0005*SP)playThunder();
+  // Piano
+  if(T>5/SP&&!pianoPlayed)playPiano();
+  // Phone show
+  if(T>1.2/SP)document.getElementById('phone').classList.add('on');
+  updateClock();
+  // Debug hook
+  window.__feels={drops:drops.length,messages:conversation.length,typed,fogDrawn,time:T};
+  requestAnimationFrame(frame);
+}
+
+resize();window.addEventListener('resize',resize);
+buildMessages();
+requestAnimationFrame(frame);
+</script></body></html>
