@@ -113,18 +113,16 @@ await step('tender: creature climbs when cursor is near and still',async()=>{con
   await shot(p,'tender-summit');noErr(p);await p.context().close()});
 
 // serenity
-await step('serenity: rake lines and stones work',async()=>{const p=await page();await p.goto(U('serenity/?speed=4'));await p.waitForTimeout(1200);await p.mouse.click(640,400);
+await step('serenity: koi pond with fish and stillness',async()=>{const p=await page();await p.goto(U('serenity/?speed=4'));await p.waitForTimeout(1200);await p.mouse.click(640,400);
   await p.waitForTimeout(300);
-  // rake: drag across the garden
-  await p.mouse.move(300,350);await p.mouse.down();await p.mouse.move(500,370,{steps:20});await p.mouse.move(700,350,{steps:20});await p.mouse.up();
-  await p.waitForTimeout(500);let s=await F(p);
-  if(!s)throw new Error('__feels not set');
-  if(!s.rakeLines&&s.rakeLines!==0)throw new Error('missing rakeLines: '+JSON.stringify(s));
-  if(s.rakeLines<1)throw new Error('no rake lines: '+s.rakeLines);
-  // stone: double-click
-  await p.mouse.dblclick(500,400);await p.waitForTimeout(500);s=await F(p);
-  if(s.stones<1)throw new Error('no stones: '+s.stones);
-  await shot(p,'serenity-raked');log.push(`     rakes=${s.rakeLines} stones=${s.stones}`);noErr(p);await p.context().close()});
+  let s=await F(p);if(!s)throw new Error('__feels not set');
+  if(typeof s.fish!=='number')throw new Error('missing fish: '+JSON.stringify(s));
+  if(s.fish<1)throw new Error('no fish');
+  if(typeof s.petals!=='number')throw new Error('missing petals');
+  // stay still so fish gather
+  await p.waitForTimeout(3000);s=await F(p);
+  if(s.stillSeconds<2)throw new Error('stillSeconds not advancing: '+s.stillSeconds);
+  await shot(p,'serenity-pond');log.push(`     fish=${s.fish} petals=${s.petals} still=${s.stillSeconds.toFixed(0)}s gathered=${s.fishGathered}`);noErr(p);await p.context().close()});
 
 // envy
 await step('envy: scroll feed, like posts, glitch phase',async()=>{const p=await page();await p.goto(U('envy/?speed=4'));await p.waitForTimeout(800);
@@ -139,17 +137,19 @@ await step('envy: scroll feed, like posts, glitch phase',async()=>{const p=await
   await shot(p,'envy-glitch');noErr(p);await p.context().close()});
 
 // vertigo
-await step('vertigo: scrolling descends through phases',async()=>{const p=await page();await p.goto(U('vertigo/?speed=8'));await p.waitForTimeout(1200);
+await step('vertigo: lean mechanics and fall trigger',async()=>{const p=await page();await p.goto(U('vertigo/?speed=4'));await p.waitForTimeout(1200);await p.mouse.click(640,400);await p.waitForTimeout(300);
   let s=await F(p);if(!s)throw new Error('__feels not set');
-  if(s.phase!=='start')throw new Error('initial phase: '+s.phase);
-  await shot(p,'vertigo-early');
-  // scroll down through floors
-  for(let i=0;i<30;i++){await p.mouse.wheel(0,300);await p.waitForTimeout(150)}
-  s=await F(p);log.push(`     phase=${s.phase} depth=${s.depth.toFixed(1)} floor=${s.floorF}`);
-  await shot(p,'vertigo-mid');
-  if(s.phase==='start')throw new Error('still in start phase after scrolling');
-  if(s.depth<2)throw new Error('depth too low: '+s.depth);
-  noErr(p);await p.context().close()});
+  if(typeof s.lean!=='number')throw new Error('missing lean: '+JSON.stringify(s));
+  // move cursor to top (safe)
+  await p.mouse.move(640,80);await p.waitForTimeout(800);s=await F(p);
+  if(s.lean>0.3)throw new Error('lean too high at top: '+s.lean);
+  await shot(p,'vertigo-safe');
+  // move cursor to bottom (lean over)
+  await p.mouse.move(640,750);await p.waitForTimeout(2000);s=await F(p);
+  if(s.lean<0.7)throw new Error('lean too low at bottom: '+s.lean);
+  if(s.maxLean<0.7)throw new Error('maxLean not tracking: '+s.maxLean);
+  log.push(`     lean=${s.lean.toFixed(2)} maxLean=${s.maxLean.toFixed(2)} phase=${s.phase} fell=${s.fell}`);
+  await shot(p,'vertigo-lean');noErr(p);await p.context().close()});
 
 // hub: verify new emotions link correctly
 await step('hub: new emotions reachable after reveal',async()=>{const p=await page();await p.goto(U(''));
