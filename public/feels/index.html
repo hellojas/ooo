@@ -12,6 +12,7 @@ h1 span:nth-child(2){animation-delay:.2s}h1 span:nth-child(3){animation-delay:.4
 @keyframes w{50%{transform:translateY(-8px) rotate(-3deg)}}
 .lede{color:#a7a2b8;max-width:620px;margin:0 0 40px}
 .cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:16px}
+.cw{position:relative}
 a.card{display:block;text-decoration:none;color:inherit;border-radius:18px;padding:26px 24px 22px;min-height:220px;position:relative;overflow:hidden;transition:transform .25s cubic-bezier(.3,1.6,.5,1)}
 a.card:hover,a.card:focus-visible{transform:translateY(-6px) rotate(-.6deg)}
 .card h2{margin:0;font:700 44px/1 ui-serif,Georgia,serif;letter-spacing:-.03em}
@@ -55,6 +56,14 @@ a.card.euphoria{background:linear-gradient(135deg,#3a3a3a,#4a4a4a 49%,#d4a040 50
 a.card.shame{background:radial-gradient(circle at 50% 50%,#2a2a28,#0a0a08 70%);color:#e8e0c8}
 .shame::after{content:"";position:absolute;inset:0;background:radial-gradient(circle at 50% 40%,#ffffff10,transparent 30%);pointer-events:none}
 .shame h2{font-weight:300;letter-spacing:.02em}
+.vote{position:absolute;bottom:8px;left:10px;background:none;border:none;cursor:pointer;font:600 15px/1 ui-sans-serif,system-ui;color:#e9e6f2;opacity:.55;padding:10px 14px;border-radius:12px;transition:all .2s;display:flex;align-items:center;gap:5px;z-index:10}
+.vote:hover{opacity:.9;transform:scale(1.12);background:#ffffff18}
+.vote.voted{opacity:.85}
+.vote .h{transition:transform .3s cubic-bezier(.3,1.6,.5,1)}
+.vote.voted .h{transform:scale(1.2)}
+@keyframes pop{0%{transform:scale(1)}50%{transform:scale(1.5)}100%{transform:scale(1.2)}}
+.vote.just .h{animation:pop .4s ease-out}
+.cw .count{position:absolute;bottom:14px;right:16px;font:600 12px/1 ui-sans-serif,system-ui;opacity:.45;letter-spacing:.02em;z-index:10}
 #more3{display:block;margin:24px auto 0;background:none;border:1px solid #3a3650;color:#a7a2b8;font:14px/1 ui-sans-serif,system-ui;padding:10px 24px;border-radius:99px;cursor:pointer;transition:all .3s}
 #more3:hover{border-color:#8c87a0;color:#e9e6f2;transform:scale(1.04)}
 #more2{display:block;margin:24px auto 0;background:none;border:1px solid #3a3650;color:#a7a2b8;font:14px/1 ui-sans-serif,system-ui;padding:10px 24px;border-radius:99px;cursor:pointer;transition:all .3s}
@@ -64,14 +73,6 @@ h3{font:600 13px/1 ui-sans-serif,system-ui;text-transform:uppercase;letter-spaci
 .list{display:flex;flex-wrap:wrap;gap:6px}
 .list span{font-size:13px;padding:3px 10px;border-radius:99px;background:#1a1924;color:#bdb8cc}
 .list span.pick{background:#e9e6f2;color:#0b0b10;font-weight:700}
-.card .count{position:absolute;bottom:14px;right:16px;font:600 12px/1 ui-sans-serif,system-ui;opacity:.45;letter-spacing:.02em}
-.card .vote{position:absolute;bottom:8px;left:10px;background:none;border:none;cursor:pointer;font:600 15px/1 ui-sans-serif,system-ui;color:inherit;opacity:.55;padding:10px 14px;border-radius:12px;transition:all .2s;display:flex;align-items:center;gap:5px;z-index:2}
-.card .vote:hover{opacity:.9;transform:scale(1.12);background:#ffffff12}
-.card .vote.voted{opacity:.85}
-.card .vote .h{transition:transform .3s cubic-bezier(.3,1.6,.5,1)}
-.card .vote.voted .h{transform:scale(1.2)}
-@keyframes pop{0%{transform:scale(1)}50%{transform:scale(1.5)}100%{transform:scale(1.2)}}
-.card .vote.just .h{animation:pop .4s ease-out}
 #more{display:block;margin:24px auto 0;background:none;border:1px solid #3a3650;color:#a7a2b8;font:14px/1 ui-sans-serif,system-ui;padding:10px 24px;border-radius:99px;cursor:pointer;transition:all .3s}
 #more:hover{border-color:#8c87a0;color:#e9e6f2;transform:scale(1.04)}
 .hidden{display:none !important}
@@ -81,27 +82,27 @@ h3{font:600 13px/1 ui-sans-serif,system-ui;text-transform:uppercase;letter-spaci
 <h1><span>f</span><span>e</span><span>e</span><span>l</span><span>s</span></h1>
 <p class="lede">Emotions, picked to sit as far apart as possible, and one toy built to push each of them as far as it goes. Wear headphones. Tap once to let the sound in.</p>
 <div class="cards" id="cards">
-  <a class="card awe" href="awe/"><h2>awe</h2><div class="t">the long zoom</div><p>Hold down and fall outward, past the edge of everything. It doesn't stop.</p><button class="vote" data-toy="awe"><span class="h">&#9825;</span><span class="vc"></span></button><span class="count"></span></a>
-  <a class="card dread" href="dread/"><h2>dread</h2><div class="t">pip, your day assistant</div><p>A friendly little app that helps you plan your day. :)</p><button class="vote" data-toy="dread"><span class="h">&#9825;</span><span class="vc"></span></button><span class="count"></span></a>
-  <a class="card glee" href="glee/"><h2>glee</h2><div class="t">MORE</div><p>There is one button. It says more.</p><button class="vote" data-toy="glee"><span class="h">&#9825;</span><span class="vc"></span></button><span class="count"></span></a>
+  <div class="cw" data-toy="awe"><a class="card awe" href="awe/"><h2>awe</h2><div class="t">the long zoom</div><p>Hold down and fall outward, past the edge of everything. It doesn't stop.</p></a><button class="vote" data-toy="awe"><span class="h">&#9825;</span><span class="vc"></span></button><span class="count"></span></div>
+  <div class="cw" data-toy="dread"><a class="card dread" href="dread/"><h2>dread</h2><div class="t">pip, your day assistant</div><p>A friendly little app that helps you plan your day. :)</p></a><button class="vote" data-toy="dread"><span class="h">&#9825;</span><span class="vc"></span></button><span class="count"></span></div>
+  <div class="cw" data-toy="glee"><a class="card glee" href="glee/"><h2>glee</h2><div class="t">MORE</div><p>There is one button. It says more.</p></a><button class="vote" data-toy="glee"><span class="h">&#9825;</span><span class="vc"></span></button><span class="count"></span></div>
 </div>
 <button id="more" onclick="reveal()">there's more</button>
 <div class="cards hidden" id="cards2">
-  <a class="card nostalgia" href="nostalgia/"><h2>nostalgia</h2><div class="t">rewind</div><p>Type something you miss.</p><button class="vote" data-toy="nostalgia"><span class="h">&#9825;</span><span class="vc"></span></button><span class="count"></span></a>
-  <a class="card rage" href="rage/"><h2>rage</h2><div class="t">break room</div><p>A room full of precious things. You know what to do.</p><button class="vote" data-toy="rage"><span class="h">&#9825;</span><span class="vc"></span></button><span class="count"></span></a>
-  <a class="card tender" href="tender/"><h2>tenderness</h2><div class="t">tiny</div><p>Something very small is trying very hard.</p><button class="vote" data-toy="tenderness"><span class="h">&#9825;</span><span class="vc"></span></button><span class="count"></span></a>
+  <div class="cw" data-toy="nostalgia"><a class="card nostalgia" href="nostalgia/"><h2>nostalgia</h2><div class="t">rewind</div><p>Type something you miss.</p></a><button class="vote" data-toy="nostalgia"><span class="h">&#9825;</span><span class="vc"></span></button><span class="count"></span></div>
+  <div class="cw" data-toy="rage"><a class="card rage" href="rage/"><h2>rage</h2><div class="t">break room</div><p>A room full of precious things. You know what to do.</p></a><button class="vote" data-toy="rage"><span class="h">&#9825;</span><span class="vc"></span></button><span class="count"></span></div>
+  <div class="cw" data-toy="tenderness"><a class="card tender" href="tender/"><h2>tenderness</h2><div class="t">tiny</div><p>Something very small is trying very hard.</p></a><button class="vote" data-toy="tenderness"><span class="h">&#9825;</span><span class="vc"></span></button><span class="count"></span></div>
 </div>
 <button id="more2" class="hidden" onclick="reveal2()">keep going</button>
 <div class="cards hidden" id="cards3">
-  <a class="card serenity" href="serenity/"><h2>serenity</h2><div class="t">still</div><p>A pond. A breath. They came to you.</p><button class="vote" data-toy="serenity"><span class="h">&#9825;</span><span class="vc"></span></button><span class="count"></span></a>
-  <a class="card envy" href="envy/"><h2>envy</h2><div class="t">feed</div><p>Everyone's doing better than you. Keep scrolling.</p><button class="vote" data-toy="envy"><span class="h">&#9825;</span><span class="vc"></span></button><span class="count"></span></a>
-  <a class="card vertigo" href="vertigo/"><h2>vertigo</h2><div class="t">down</div><p>Look over the edge. You already know you shouldn't.</p><button class="vote" data-toy="vertigo"><span class="h">&#9825;</span><span class="vc"></span></button><span class="count"></span></a>
+  <div class="cw" data-toy="serenity"><a class="card serenity" href="serenity/"><h2>serenity</h2><div class="t">still</div><p>A pond. A breath. They came to you.</p></a><button class="vote" data-toy="serenity"><span class="h">&#9825;</span><span class="vc"></span></button><span class="count"></span></div>
+  <div class="cw" data-toy="envy"><a class="card envy" href="envy/"><h2>envy</h2><div class="t">feed</div><p>Everyone's doing better than you. Keep scrolling.</p></a><button class="vote" data-toy="envy"><span class="h">&#9825;</span><span class="vc"></span></button><span class="count"></span></div>
+  <div class="cw" data-toy="vertigo"><a class="card vertigo" href="vertigo/"><h2>vertigo</h2><div class="t">down</div><p>Look over the edge. You already know you shouldn't.</p></a><button class="vote" data-toy="vertigo"><span class="h">&#9825;</span><span class="vc"></span></button><span class="count"></span></div>
 </div>
 <button id="more3" class="hidden" onclick="reveal3()">there's still more</button>
 <div class="cards hidden" id="cards4">
-  <a class="card melancholy" href="melancholy/"><h2>melancholy</h2><div class="t">rain</div><p>A window. A phone. A message you never answered.</p><button class="vote" data-toy="melancholy"><span class="h">&#9825;</span><span class="vc"></span></button><span class="count"></span></a>
-  <a class="card euphoria" href="euphoria/"><h2>euphoria</h2><div class="t">break</div><p>Hold on. It gets worse before it gets better. Don't let go.</p><button class="vote" data-toy="euphoria"><span class="h">&#9825;</span><span class="vc"></span></button><span class="count"></span></a>
-  <a class="card shame" href="shame/"><h2>shame</h2><div class="t">seen</div><p>The spotlight is on you. Everyone is waiting.</p><button class="vote" data-toy="shame"><span class="h">&#9825;</span><span class="vc"></span></button><span class="count"></span></a>
+  <div class="cw" data-toy="melancholy"><a class="card melancholy" href="melancholy/"><h2>melancholy</h2><div class="t">rain</div><p>A window. A phone. A message you never answered.</p></a><button class="vote" data-toy="melancholy"><span class="h">&#9825;</span><span class="vc"></span></button><span class="count"></span></div>
+  <div class="cw" data-toy="euphoria"><a class="card euphoria" href="euphoria/"><h2>euphoria</h2><div class="t">break</div><p>Hold on. It gets worse before it gets better. Don't let go.</p></a><button class="vote" data-toy="euphoria"><span class="h">&#9825;</span><span class="vc"></span></button><span class="count"></span></div>
+  <div class="cw" data-toy="shame"><a class="card shame" href="shame/"><h2>shame</h2><div class="t">seen</div><p>The spotlight is on you. Everyone is waiting.</p></a><button class="vote" data-toy="shame"><span class="h">&#9825;</span><span class="vc"></span></button><span class="count"></span></div>
 </div>
 <section><h3>Every emotion we considered</h3><div class="list" id="L"></div></section>
 </main>
@@ -119,22 +120,21 @@ import{getFirestore,doc,getDoc,setDoc,increment}from"https://www.gstatic.com/fir
 const app=initializeApp({apiKey:"AIzaSyBIjanK6kHdtbHHYXT8bODZSvIqfsgXEEk",authDomain:"feels-1fe44.firebaseapp.com",projectId:"feels-1fe44",storageBucket:"feels-1fe44.firebasestorage.app",messagingSenderId:"411152344735",appId:"1:411152344735:web:efa44437f55bba14a364aa"});
 const db=getFirestore(app);
 const toys=["awe","dread","glee","nostalgia","rage","tenderness","serenity","envy","vertigo","melancholy","euphoria","shame"];
-// load counts
 const cls4toy=t=>t==='tenderness'?'tender':t;
-for(const t of toys){try{const snap=await getDoc(doc(db,"feels",t));if(snap.exists()){const n=snap.data().clicks||0;const el=document.querySelector(`.${cls4toy(t)} .count`);if(el)el.textContent=n+' pick'+(n===1?'':'s')}}catch(e){}}
+// load counts
+for(const t of toys){try{const snap=await getDoc(doc(db,"feels",t));if(snap.exists()){const n=snap.data().clicks||0;const el=document.querySelector(`.cw[data-toy="${t}"] .count`);if(el)el.textContent=n+' pick'+(n===1?'':'s')}}catch(e){}}
 // load votes + sort by popularity
 const voted=JSON.parse(localStorage.getItem('feels-votes')||'{}');
 const voteCounts={};
 for(const t of toys){try{const snap=await getDoc(doc(db,"feels",t));if(snap.exists()){const v=snap.data().votes||0;voteCounts[t]=v;const btn=document.querySelector(`.vote[data-toy="${t}"]`);if(btn){btn.querySelector('.vc').textContent=v||'';if(voted[t]){btn.classList.add('voted');btn.querySelector('.h').innerHTML='&#9829;'}}}}catch(e){voteCounts[t]=0}}
 // sort cards by votes descending
-const allCards=[...document.querySelectorAll('a.card')];
-allCards.sort((a,b)=>{const at=a.querySelector('.vote')?.dataset.toy||'';const bt=b.querySelector('.vote')?.dataset.toy||'';return(voteCounts[bt]||0)-(voteCounts[at]||0)});
+const allCards=[...document.querySelectorAll('.cw')];
+allCards.sort((a,b)=>(voteCounts[b.dataset.toy]||0)-(voteCounts[a.dataset.toy]||0));
 const buckets=[document.getElementById('cards'),document.getElementById('cards2'),document.getElementById('cards3'),document.getElementById('cards4')];
 allCards.forEach((card,i)=>{buckets[Math.floor(i/3)]?.appendChild(card)})
 // vote clicks
-document.querySelectorAll('a.card').forEach(a=>{a.addEventListener('click',e=>{if(e.target.closest('.vote')){e.preventDefault()}})});
 document.querySelectorAll('.vote').forEach(btn=>{
-  btn.addEventListener('click',e=>{e.preventDefault();e.stopPropagation();
+  btn.addEventListener('click',e=>{
     const t=btn.dataset.toy;if(voted[t])return;
     voted[t]=true;localStorage.setItem('feels-votes',JSON.stringify(voted));
     btn.classList.add('voted','just');btn.querySelector('.h').innerHTML='&#9829;';
@@ -145,8 +145,7 @@ document.querySelectorAll('.vote').forEach(btn=>{
 });
 // track clicks
 document.querySelectorAll('a.card').forEach(card=>{
-  card.addEventListener('click',e=>{
-    if(e.target.closest('.vote'))return;
+  card.addEventListener('click',()=>{
     const cls=Array.from(card.classList).find(c=>toys.includes(c)||c==='tender');
     const name=cls==='tender'?'tenderness':cls;
     if(name)setDoc(doc(db,"feels",name),{clicks:increment(1)},{merge:true}).catch(()=>{});
