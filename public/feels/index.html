@@ -34,11 +34,44 @@ a.card.rage{background:linear-gradient(135deg,#2a1210,#1a1210 50%,#3a1510);color
 a.card.tender{background:linear-gradient(170deg,#0e1118,#1a2030 70%);color:#c8d4e8}
 .tender::after{content:"";position:absolute;inset:0;background-image:radial-gradient(1px 1px at 30% 25%,#c8d4e833,transparent),radial-gradient(1px 1px at 65% 55%,#c8d4e822,transparent);pointer-events:none}
 .tender h2{font-weight:300}
+a.card.serenity{background:linear-gradient(170deg,#0a1a20,#122a30 50%,#0a1820);color:#b8dce8}
+.serenity::after{content:"";position:absolute;inset:0;background:radial-gradient(circle at 40% 60%,#d4a04018,transparent 50%),radial-gradient(circle at 65% 35%,#b8dce812,transparent 60%);pointer-events:none}
+.serenity h2{font-weight:200;letter-spacing:.04em}
+.serenity:hover{transform:translateY(-2px) !important;transition:transform 1.5s ease}
+a.card.envy{background:linear-gradient(135deg,#f5f5f5,#e8e8e8 50%,#f0f0f0);color:#1a1a1a}
+.envy h2{font-family:ui-sans-serif,system-ui;font-weight:800}
+.envy::after{content:"❤️";position:absolute;right:16px;bottom:16px;font-size:20px;opacity:.4;pointer-events:none}
+.envy:hover{transform:translateY(-6px) rotate(0deg) !important}
+a.card.vertigo{background:linear-gradient(180deg,#8ab4d4 0%,#c4d8e8 30%,#404048 31%,#2a2a30 100%);color:#e8e8f0}
+.vertigo::after{content:"";position:absolute;bottom:0;left:0;right:0;height:69%;background:repeating-linear-gradient(0deg,transparent,transparent 18px,#ffffff08 18px,#ffffff08 19px),repeating-linear-gradient(90deg,transparent,transparent 30px,#ffffff06 30px,#ffffff06 31px);pointer-events:none}
+.vertigo:hover{transform:translateY(-6px) rotate(1deg) !important}
+.vertigo h2{font-weight:600}
+a.card.melancholy{background:linear-gradient(170deg,#101418,#181c24 40%,#101420);color:#8898b0}
+.melancholy::after{content:"";position:absolute;inset:0;background:radial-gradient(circle at 30% 70%,#d4a04010,transparent 40%),radial-gradient(circle at 70% 40%,#d4a04008,transparent 50%);pointer-events:none}
+.melancholy h2{font-weight:300;font-style:italic}
+a.card.euphoria{background:linear-gradient(135deg,#3a3a3a,#4a4a4a 49%,#d4a040 50%,#f0c860);color:#1a1210}
+.euphoria h2{font-weight:800}
+.euphoria:hover{animation:j .2s infinite}
+a.card.shame{background:radial-gradient(circle at 50% 50%,#2a2a28,#0a0a08 70%);color:#e8e0c8}
+.shame::after{content:"";position:absolute;inset:0;background:radial-gradient(circle at 50% 40%,#ffffff10,transparent 30%);pointer-events:none}
+.shame h2{font-weight:300;letter-spacing:.02em}
+#more3{display:block;margin:24px auto 0;background:none;border:1px solid #3a3650;color:#a7a2b8;font:14px/1 ui-sans-serif,system-ui;padding:10px 24px;border-radius:99px;cursor:pointer;transition:all .3s}
+#more3:hover{border-color:#8c87a0;color:#e9e6f2;transform:scale(1.04)}
+#more2{display:block;margin:24px auto 0;background:none;border:1px solid #3a3650;color:#a7a2b8;font:14px/1 ui-sans-serif,system-ui;padding:10px 24px;border-radius:99px;cursor:pointer;transition:all .3s}
+#more2:hover{border-color:#8c87a0;color:#e9e6f2;transform:scale(1.04)}
 section{margin-top:56px}
 h3{font:600 13px/1 ui-sans-serif,system-ui;text-transform:uppercase;letter-spacing:.16em;color:#8c87a0;margin:0 0 14px}
 .list{display:flex;flex-wrap:wrap;gap:6px}
 .list span{font-size:13px;padding:3px 10px;border-radius:99px;background:#1a1924;color:#bdb8cc}
 .list span.pick{background:#e9e6f2;color:#0b0b10;font-weight:700}
+.card .count{position:absolute;bottom:14px;right:16px;font:600 12px/1 ui-sans-serif,system-ui;opacity:.45;letter-spacing:.02em}
+.card .vote{position:absolute;bottom:8px;left:10px;background:none;border:none;cursor:pointer;font:600 15px/1 ui-sans-serif,system-ui;color:inherit;opacity:.55;padding:10px 14px;border-radius:12px;transition:all .2s;display:flex;align-items:center;gap:5px;z-index:2}
+.card .vote:hover{opacity:.9;transform:scale(1.12);background:#ffffff12}
+.card .vote.voted{opacity:.85}
+.card .vote .h{transition:transform .3s cubic-bezier(.3,1.6,.5,1)}
+.card .vote.voted .h{transform:scale(1.2)}
+@keyframes pop{0%{transform:scale(1)}50%{transform:scale(1.5)}100%{transform:scale(1.2)}}
+.card .vote.just .h{animation:pop .4s ease-out}
 #more{display:block;margin:24px auto 0;background:none;border:1px solid #3a3650;color:#a7a2b8;font:14px/1 ui-sans-serif,system-ui;padding:10px 24px;border-radius:99px;cursor:pointer;transition:all .3s}
 #more:hover{border-color:#8c87a0;color:#e9e6f2;transform:scale(1.04)}
 .hidden{display:none !important}
@@ -48,21 +81,75 @@ h3{font:600 13px/1 ui-sans-serif,system-ui;text-transform:uppercase;letter-spaci
 <h1><span>f</span><span>e</span><span>e</span><span>l</span><span>s</span></h1>
 <p class="lede">Emotions, picked to sit as far apart as possible, and one toy built to push each of them as far as it goes. Wear headphones. Tap once to let the sound in.</p>
 <div class="cards" id="cards">
-  <a class="card awe" href="awe/"><h2>awe</h2><div class="t">the long zoom</div><p>Hold down and fall outward, past the edge of everything. It doesn't stop.</p></a>
-  <a class="card dread" href="dread/"><h2>dread</h2><div class="t">pip, your day assistant</div><p>A friendly little app that helps you plan your day. :)</p></a>
-  <a class="card glee" href="glee/"><h2>glee</h2><div class="t">MORE</div><p>There is one button. It says more.</p></a>
+  <a class="card awe" href="awe/"><h2>awe</h2><div class="t">the long zoom</div><p>Hold down and fall outward, past the edge of everything. It doesn't stop.</p><button class="vote" data-toy="awe"><span class="h">&#9825;</span><span class="vc"></span></button><span class="count"></span></a>
+  <a class="card dread" href="dread/"><h2>dread</h2><div class="t">pip, your day assistant</div><p>A friendly little app that helps you plan your day. :)</p><button class="vote" data-toy="dread"><span class="h">&#9825;</span><span class="vc"></span></button><span class="count"></span></a>
+  <a class="card glee" href="glee/"><h2>glee</h2><div class="t">MORE</div><p>There is one button. It says more.</p><button class="vote" data-toy="glee"><span class="h">&#9825;</span><span class="vc"></span></button><span class="count"></span></a>
 </div>
 <button id="more" onclick="reveal()">there's more</button>
 <div class="cards hidden" id="cards2">
-  <a class="card nostalgia" href="nostalgia/"><h2>nostalgia</h2><div class="t">rewind</div><p>Type something you miss.</p></a>
-  <a class="card rage" href="rage/"><h2>rage</h2><div class="t">break room</div><p>A room full of precious things. You know what to do.</p></a>
-  <a class="card tender" href="tender/"><h2>tenderness</h2><div class="t">tiny</div><p>Something very small is trying very hard.</p></a>
+  <a class="card nostalgia" href="nostalgia/"><h2>nostalgia</h2><div class="t">rewind</div><p>Type something you miss.</p><button class="vote" data-toy="nostalgia"><span class="h">&#9825;</span><span class="vc"></span></button><span class="count"></span></a>
+  <a class="card rage" href="rage/"><h2>rage</h2><div class="t">break room</div><p>A room full of precious things. You know what to do.</p><button class="vote" data-toy="rage"><span class="h">&#9825;</span><span class="vc"></span></button><span class="count"></span></a>
+  <a class="card tender" href="tender/"><h2>tenderness</h2><div class="t">tiny</div><p>Something very small is trying very hard.</p><button class="vote" data-toy="tenderness"><span class="h">&#9825;</span><span class="vc"></span></button><span class="count"></span></a>
+</div>
+<button id="more2" class="hidden" onclick="reveal2()">keep going</button>
+<div class="cards hidden" id="cards3">
+  <a class="card serenity" href="serenity/"><h2>serenity</h2><div class="t">still</div><p>A pond. A breath. They came to you.</p><button class="vote" data-toy="serenity"><span class="h">&#9825;</span><span class="vc"></span></button><span class="count"></span></a>
+  <a class="card envy" href="envy/"><h2>envy</h2><div class="t">feed</div><p>Everyone's doing better than you. Keep scrolling.</p><button class="vote" data-toy="envy"><span class="h">&#9825;</span><span class="vc"></span></button><span class="count"></span></a>
+  <a class="card vertigo" href="vertigo/"><h2>vertigo</h2><div class="t">down</div><p>Look over the edge. You already know you shouldn't.</p><button class="vote" data-toy="vertigo"><span class="h">&#9825;</span><span class="vc"></span></button><span class="count"></span></a>
+</div>
+<button id="more3" class="hidden" onclick="reveal3()">there's still more</button>
+<div class="cards hidden" id="cards4">
+  <a class="card melancholy" href="melancholy/"><h2>melancholy</h2><div class="t">rain</div><p>A window. A phone. A message you never answered.</p><button class="vote" data-toy="melancholy"><span class="h">&#9825;</span><span class="vc"></span></button><span class="count"></span></a>
+  <a class="card euphoria" href="euphoria/"><h2>euphoria</h2><div class="t">break</div><p>Hold on. It gets worse before it gets better. Don't let go.</p><button class="vote" data-toy="euphoria"><span class="h">&#9825;</span><span class="vc"></span></button><span class="count"></span></a>
+  <a class="card shame" href="shame/"><h2>shame</h2><div class="t">seen</div><p>The spotlight is on you. Everyone is waiting.</p><button class="vote" data-toy="shame"><span class="h">&#9825;</span><span class="vc"></span></button><span class="count"></span></a>
 </div>
 <section><h3>Every emotion we considered</h3><div class="list" id="L"></div></section>
 </main>
 <script>
 const all="joy sadness fear anger disgust surprise trust anticipation awe wonder elation glee delight amusement contentment serenity relief gratitude pride triumph love tenderness adoration admiration hope inspiration interest curiosity fascination euphoria bliss smugness schadenfreude mischief nostalgia compersion kama-muta dread anxiety terror panic unease uncanny paranoia horror grief melancholy loneliness longing saudade despair shame guilt embarrassment humiliation envy jealousy resentment contempt rage frustration irritation boredom ennui disappointment regret revulsion cringe overwhelm helplessness vertigo sonder liminality frisson tingles cuteness-aggression l'appel-du-vide morbid-curiosity anticipatory-nostalgia hiraeth ambivalence flow overview-effect".split(" ");
-const picks=new Set(["awe","dread","glee","nostalgia","rage","tenderness"]);
+const picks=new Set(["awe","dread","glee","nostalgia","rage","tenderness","serenity","envy","vertigo","melancholy","euphoria","shame"]);
 L.innerHTML=all.map(e=>`<span class="${picks.has(e)?'pick':''}">${e.replace(/-/g,' ')}</span>`).join("");
-function reveal(){document.getElementById('more').style.display='none';const c2=document.getElementById('cards2');c2.classList.remove('hidden');c2.classList.add('reveal')}
+function reveal(){document.getElementById('more').style.display='none';const c2=document.getElementById('cards2');c2.classList.remove('hidden');c2.classList.add('reveal');document.getElementById('more2').classList.remove('hidden')}
+function reveal2(){document.getElementById('more2').style.display='none';const c3=document.getElementById('cards3');c3.classList.remove('hidden');c3.classList.add('reveal');document.getElementById('more3').classList.remove('hidden')}
+function reveal3(){document.getElementById('more3').style.display='none';const c4=document.getElementById('cards4');c4.classList.remove('hidden');c4.classList.add('reveal')}
+</script>
+<script type="module">
+import{initializeApp}from"https://www.gstatic.com/firebasejs/13.5.1/firebase-app.js";
+import{getFirestore,doc,getDoc,setDoc,increment}from"https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js";
+const app=initializeApp({apiKey:"AIzaSyBIjanK6kHdtbHHYXT8bODZSvIqfsgXEEk",authDomain:"feels-1fe44.firebaseapp.com",projectId:"feels-1fe44",storageBucket:"feels-1fe44.firebasestorage.app",messagingSenderId:"411152344735",appId:"1:411152344735:web:efa44437f55bba14a364aa"});
+const db=getFirestore(app);
+const toys=["awe","dread","glee","nostalgia","rage","tenderness","serenity","envy","vertigo","melancholy","euphoria","shame"];
+// load counts
+const cls4toy=t=>t==='tenderness'?'tender':t;
+for(const t of toys){try{const snap=await getDoc(doc(db,"feels",t));if(snap.exists()){const n=snap.data().clicks||0;const el=document.querySelector(`.${cls4toy(t)} .count`);if(el)el.textContent=n+' pick'+(n===1?'':'s')}}catch(e){}}
+// load votes + sort by popularity
+const voted=JSON.parse(localStorage.getItem('feels-votes')||'{}');
+const voteCounts={};
+for(const t of toys){try{const snap=await getDoc(doc(db,"feels",t));if(snap.exists()){const v=snap.data().votes||0;voteCounts[t]=v;const btn=document.querySelector(`.vote[data-toy="${t}"]`);if(btn){btn.querySelector('.vc').textContent=v||'';if(voted[t]){btn.classList.add('voted');btn.querySelector('.h').innerHTML='&#9829;'}}}}catch(e){voteCounts[t]=0}}
+// sort cards by votes descending
+const allCards=[...document.querySelectorAll('a.card')];
+allCards.sort((a,b)=>{const at=a.querySelector('.vote')?.dataset.toy||'';const bt=b.querySelector('.vote')?.dataset.toy||'';return(voteCounts[bt]||0)-(voteCounts[at]||0)});
+const buckets=[document.getElementById('cards'),document.getElementById('cards2'),document.getElementById('cards3'),document.getElementById('cards4')];
+allCards.forEach((card,i)=>{buckets[Math.floor(i/3)]?.appendChild(card)})
+// vote clicks
+document.querySelectorAll('a.card').forEach(a=>{a.addEventListener('click',e=>{if(e.target.closest('.vote')){e.preventDefault()}})});
+document.querySelectorAll('.vote').forEach(btn=>{
+  btn.addEventListener('click',e=>{e.preventDefault();e.stopPropagation();
+    const t=btn.dataset.toy;if(voted[t])return;
+    voted[t]=true;localStorage.setItem('feels-votes',JSON.stringify(voted));
+    btn.classList.add('voted','just');btn.querySelector('.h').innerHTML='&#9829;';
+    const vc=btn.querySelector('.vc');vc.textContent=(parseInt(vc.textContent)||0)+1;
+    setDoc(doc(db,"feels",t),{votes:increment(1)},{merge:true}).catch(()=>{});
+    setTimeout(()=>btn.classList.remove('just'),500);
+  });
+});
+// track clicks
+document.querySelectorAll('a.card').forEach(card=>{
+  card.addEventListener('click',e=>{
+    if(e.target.closest('.vote'))return;
+    const cls=Array.from(card.classList).find(c=>toys.includes(c)||c==='tender');
+    const name=cls==='tender'?'tenderness':cls;
+    if(name)setDoc(doc(db,"feels",name),{clicks:increment(1)},{merge:true}).catch(()=>{});
+  });
+});
 </script></body></html>

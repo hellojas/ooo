@@ -1,0 +1,282 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>feed</title>
+<style>
+:root{color-scheme:light dark;--bg:#fafafa;--card:#fff;--border:#e8e8e8;--text:#111;--muted:#888;--heart:#e0245e;--accent:#0095f6;--shadow:0 1px 3px #0001}
+@media(prefers-color-scheme:dark){:root{--bg:#0a0a0a;--card:#1a1a1a;--border:#2a2a2a;--text:#eee;--muted:#777;--shadow:0 1px 3px #0004}}
+*{box-sizing:border-box;margin:0}
+html,body{background:var(--bg);color:var(--text);font-family:-apple-system,system-ui,'Segoe UI',Roboto,sans-serif;min-height:100%;-webkit-font-smoothing:antialiased}
+#back{position:fixed;left:14px;top:14px;font:600 12px system-ui;color:var(--muted);text-decoration:none;z-index:100;mix-blend-mode:difference}
+#timer{position:fixed;right:14px;top:14px;font:11px/1 ui-monospace,monospace;color:var(--muted);z-index:100;opacity:.6}
+#flash{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:var(--bg);z-index:200;opacity:0;pointer-events:none;transition:opacity .4s}
+#flash span{font:italic 300 28px/1 ui-serif,Georgia,serif;color:var(--muted)}
+#feed{max-width:480px;margin:0 auto;padding:60px 12px 120px}
+.post{background:var(--card);border:1px solid var(--border);border-radius:12px;margin-bottom:16px;overflow:hidden;box-shadow:var(--shadow);animation:fadeUp .4s ease both}
+@keyframes fadeUp{from{opacity:0;transform:translateY(16px)}}
+.post .photo{width:100%;aspect-ratio:4/3;position:relative;overflow:hidden}
+.post .head{display:flex;align-items:center;gap:10px;padding:12px 14px}
+.post .avatar{width:32px;height:32px;border-radius:50%;flex:none}
+.post .name{font-weight:600;font-size:14px}
+.post .time{color:var(--muted);font-size:12px;margin-left:auto}
+.post .caption{padding:0 14px 10px;font-size:14px;line-height:1.45}
+.post .actions{display:flex;align-items:center;gap:14px;padding:6px 14px 12px}
+.post .heart-btn{background:none;border:none;cursor:pointer;font-size:22px;padding:4px;color:var(--text);transition:transform .15s}
+.post .heart-btn.liked{color:var(--heart);animation:pop .3s ease}
+@keyframes pop{50%{transform:scale(1.3)}}
+.post .likes{font-size:13px;font-weight:600}
+.banner{text-align:center;padding:20px 16px;margin-bottom:16px;background:linear-gradient(135deg,#667eea,#764ba2);color:#fff;border-radius:12px;font:600 14px/1.4 system-ui;animation:fadeUp .4s ease both}
+.banner small{display:block;font-weight:400;opacity:.7;margin-top:4px;font-size:12px}
+.glitch{animation:glitch .1s infinite}
+@keyframes glitch{0%{transform:translate(0)}25%{transform:translate(-2px,1px)}50%{transform:translate(1px,-1px)}75%{transform:translate(-1px,2px)}}
+</style></head><body>
+<a id="back" href="../">← feels</a>
+<div id="timer">0:00</div>
+<div id="flash"><span>you stopped.</span></div>
+<div id="feed"></div>
+<script>
+const speed=+(new URLSearchParams(location.search).get('speed')||1);
+const feed=document.getElementById('feed');
+let scrolled=0,liked=0,startT=Date.now(),glitching=false;
+
+// --- posts data ---
+const POSTS=[
+{cap:"just quit my job to travel the world. best decision ever.",grad:["#f093fb","#f5576c","#fda085"],likes:2847,cat:"travel"},
+{cap:"closed our series B today. $12M. still can't believe it.",grad:["#a18cd1","#fbc2eb","#f6d365"],likes:4201,cat:"career"},
+{cap:"learned piano in 6 months. here's chopin.",grad:["#2d2d2d","#434343","#1a1a2e"],likes:1893,cat:"creative"},
+{cap:"ran my first marathon this morning. 3:12.",grad:["#f7971e","#ffd200","#56ab2f"],likes:3421,cat:"fitness"},
+{cap:"finally moved to tokyo. pinch me.",grad:["#e65c00","#f9d423","#ff6e7f"],likes:5102,cat:"travel"},
+{cap:"got the promotion. youngest VP in company history.",grad:["#667eea","#764ba2","#f093fb"],likes:2156,cat:"career"},
+{cap:"painted this in a weekend. oil on canvas.",grad:["#c94b4b","#e8cbc0","#4ca1af"],likes:7823,cat:"creative"},
+{cap:"finished my novel. 94,000 words. it's real.",grad:["#2c3e50","#3498db","#2980b9"],likes:1247,cat:"creative"},
+{cap:"bench pressed 315 today. two plates felt heavy once.",grad:["#434343","#000000","#cc2b5e"],likes:982,cat:"fitness"},
+{cap:"our startup just got acquired. i'm 26.",grad:["#f7971e","#ffd200","#f093fb"],likes:8491,cat:"career"},
+{cap:"one year sober today. i made it.",grad:["#56ab2f","#a8e063","#11998e"],likes:12847,cat:"life"},
+{cap:"she said yes 🤍",grad:["#fbc2eb","#a6c1ee","#ffecd2"],likes:9421,cat:"love"},
+{cap:"just got into harvard med. first in my family.",grad:["#a71d31","#3d0c11","#c94b4b"],likes:6734,cat:"career"},
+{cap:"sailed across the atlantic. 22 days. alone.",grad:["#1a2980","#26d0ce","#0f2027"],likes:4521,cat:"travel"},
+{cap:"adopted a rescue. she won't stop smiling.",grad:["#f7971e","#ffd200","#56ab2f"],likes:15201,cat:"life"},
+{cap:"launched the app. 10k users in 48 hours.",grad:["#667eea","#764ba2","#f5576c"],likes:3892,cat:"career"},
+{cap:"hiked everest base camp. cried at the top.",grad:["#2c3e50","#bdc3c7","#ecf0f1"],likes:7281,cat:"travel"},
+{cap:"my ceramics are in a gallery now. a real gallery.",grad:["#c94b4b","#e8cbc0","#f4e2d8"],likes:2341,cat:"creative"},
+{cap:"ran an ultramarathon. 100k. still standing.",grad:["#f7971e","#ffd200","#cc2b5e"],likes:4120,cat:"fitness"},
+{cap:"bought our first house. with a garden. and a door that's ours.",grad:["#56ab2f","#a8e063","#ffd200"],likes:6891,cat:"life"},
+{cap:"fluent in japanese now. started from zero 18 months ago.",grad:["#e65c00","#f9d423","#ff6e7f"],likes:3201,cat:"creative"},
+{cap:"got the fellowship. fully funded. three years to just think.",grad:["#667eea","#764ba2","#a18cd1"],likes:2847,cat:"career"},
+{cap:"swam with whale sharks yesterday. they're gentle.",grad:["#1a2980","#26d0ce","#56ab2f"],likes:8921,cat:"travel"},
+{cap:"my band just signed with a label. this is happening.",grad:["#2d2d2d","#c94b4b","#f5576c"],likes:5621,cat:"creative"},
+{cap:"deadlifted 500. three years of showing up.",grad:["#434343","#000000","#cc2b5e"],likes:2102,cat:"fitness"},
+{cap:"we eloped. just us and the mountains.",grad:["#fbc2eb","#a6c1ee","#f093fb"],likes:11247,cat:"love"},
+{cap:"sold my first photograph. someone framed my eyes.",grad:["#2c3e50","#3498db","#c94b4b"],likes:1892,cat:"creative"},
+{cap:"moved to a cabin in the woods. no wifi. no regrets.",grad:["#56ab2f","#2c3e50","#1a2980"],likes:7342,cat:"travel"},
+{cap:"my research just got published in nature.",grad:["#667eea","#764ba2","#f093fb"],likes:4521,cat:"career"},
+{cap:"adopted twins. our family is complete.",grad:["#fbc2eb","#f093fb","#ffd200"],likes:14201,cat:"love"},
+];
+
+const GLITCH_POSTS=[
+"i posted this to make you jealous.",
+"none of this is real.",
+"you've been scrolling for {T} seconds.",
+"close the tab.",
+"everyone curates. nobody posts the bad parts.",
+"this feeling you have right now — that's the product.",
+"the feed doesn't end. it never ends.",
+"you could stop. you could just stop.",
+"what were you doing before you opened this?",
+"they're not happier than you. they're just louder.",
+"this is a slot machine and your self-worth is the coin.",
+"the algorithm loves your insecurity.",
+"scroll up. read them again. do they still impress you?",
+"you are enough. the feed will never say that.",
+"stop.",
+];
+
+const FIRST_NAMES=["alex","jordan","sam","taylor","morgan","riley","casey","quinn","harper","avery","sage","kai","eden","rowan","blair","drew","reese","finley","skyler","jules"];
+const LAST_INITIALS="ABCDEFGHJKLMNPRSTW";
+
+function randName(){return FIRST_NAMES[Math.random()*FIRST_NAMES.length|0]+LAST_INITIALS[Math.random()*LAST_INITIALS.length|0]}
+function randTime(i){const opts=["2h","3h","4h","6h","8h","12h","yesterday","2d","3d"];return opts[Math.min(i,opts.length-1)]}
+function avatarGrad(){const h=Math.random()*360;return `linear-gradient(135deg,hsl(${h},60%,65%),hsl(${(h+40)%360},50%,55%))`}
+
+let postIdx=0,glitchIdx=0;
+function makePost(){
+  const i=postIdx++;
+  const isGlitch=i>=30;
+  const isPartialGlitch=i>=20&&i<30;
+
+  const div=document.createElement('div');
+  div.className='post';
+  if(isGlitch&&Math.random()<.3)div.classList.add('glitch');
+
+  let cap,grad,likes,name,time;
+
+  if(isGlitch){
+    glitching=true;
+    const gi=glitchIdx++%GLITCH_POSTS.length;
+    const elapsed=Math.round((Date.now()-startT)/1000*speed);
+    cap=GLITCH_POSTS[gi].replace('{T}',elapsed);
+    grad=['#222','#111','#333'];
+    likes=0;
+    name=["you","also you","someone who isn't you","nobody","everyone but you"][gi%5];
+    time="now";
+  } else {
+    const p=POSTS[i%POSTS.length];
+    cap=p.cap;
+    grad=p.grad;
+    likes=p.likes+Math.round(i*Math.random()*200);
+    name=isPartialGlitch&&Math.random()<.4?"you":randName();
+    time=randTime(i);
+    if(isPartialGlitch){
+      // desaturate
+      grad=grad.map(c=>{
+        const desat=Math.random()*.4+.3;
+        return c;// keep colors but we'll add filter
+      });
+    }
+  }
+
+  const photoDiv=document.createElement('div');
+  photoDiv.className='photo';
+  photoDiv.style.background=`linear-gradient(${120+Math.random()*60}deg,${grad.join(',')})`;
+  if(isPartialGlitch)photoDiv.style.filter=`saturate(${1-((i-20)/10)*.7}) contrast(${1+(i-20)*.03})`;
+  if(isGlitch)photoDiv.style.filter='saturate(0.1) contrast(1.3)';
+
+  const head=document.createElement('div');
+  head.className='head';
+  const av=document.createElement('div');
+  av.className='avatar';
+  av.style.background=isGlitch?'#333':avatarGrad();
+  const nm=document.createElement('div');
+  nm.className='name';
+  nm.textContent=name;
+  const tm=document.createElement('div');
+  tm.className='time';
+  tm.textContent=time;
+  head.append(av,nm,tm);
+
+  const capDiv=document.createElement('div');
+  capDiv.className='caption';
+  capDiv.textContent=cap;
+
+  const actions=document.createElement('div');
+  actions.className='actions';
+  const heart=document.createElement('button');
+  heart.className='heart-btn';
+  heart.textContent='♡';
+  heart.onclick=()=>{
+    if(!heart.classList.contains('liked')){
+      heart.classList.add('liked');
+      heart.textContent='♥';
+      liked++;
+      likesSpan.textContent=(likes+1).toLocaleString()+' likes';
+      popSound();
+    }
+  };
+  const likesSpan=document.createElement('span');
+  likesSpan.className='likes';
+  likesSpan.textContent=isGlitch?'':likes.toLocaleString()+' likes';
+  actions.append(heart,likesSpan);
+
+  div.append(head,photoDiv,capDiv,actions);
+  return div;
+}
+
+function makeBanner(){
+  const div=document.createElement('div');
+  div.className='banner';
+  const msgs=["2026 Wrapped: Your friends did amazing things!","Trending in your network: success, happiness, fulfillment","People you follow are thriving. Here's how.","This week: 47 of your friends hit a milestone","You haven't posted in a while. Everyone else has."];
+  div.innerHTML=msgs[Math.random()*msgs.length|0]+'<small>Sponsored · Based on your activity</small>';
+  return div;
+}
+
+// initial posts
+for(let i=0;i<6;i++)feed.appendChild(makePost());
+
+// infinite scroll
+let loading=false;
+function loadMore(){
+  if(loading)return;loading=true;
+  const frag=document.createDocumentFragment();
+  const batch=3;
+  for(let i=0;i<batch;i++){
+    scrolled++;
+    if(scrolled%5===0)frag.appendChild(makeBanner());
+    frag.appendChild(makePost());
+  }
+  feed.appendChild(frag);
+  loading=false;
+}
+
+const scrollRoot=document;
+let lastScroll=0;
+window.addEventListener('scroll',()=>{
+  const sh=document.documentElement.scrollHeight,st=window.scrollY,wh=window.innerHeight;
+  if(st+wh>sh-400)loadMore();
+  // track scroll count based on card boundaries
+  if(st>lastScroll+100){lastScroll=st;scrollSound()}
+});
+
+// --- audio ---
+let AC;
+function initAudio(){if(AC)return;try{AC=new(window.AudioContext||window.webkitAudioContext)()}catch(e){}}
+function popSound(){
+  initAudio();if(!AC)return;const t=AC.currentTime;
+  const o=AC.createOscillator(),g=AC.createGain();
+  o.type='sine';o.frequency.setValueAtTime(1200,t);o.frequency.exponentialRampToValueAtTime(800,t+.08);
+  g.gain.setValueAtTime(.03,t);g.gain.exponentialRampToValueAtTime(.001,t+.1);
+  o.connect(g);g.connect(AC.destination);o.start(t);o.stop(t+.12);
+}
+let lastScrollSound=0;
+function scrollSound(){
+  initAudio();if(!AC)return;const now=Date.now();if(now-lastScrollSound<300)return;lastScrollSound=now;
+  const t=AC.currentTime;
+  const o=AC.createOscillator(),g=AC.createGain();
+  o.type='sine';o.frequency.value=400+Math.random()*200;
+  g.gain.setValueAtTime(.008,t);g.gain.exponentialRampToValueAtTime(.001,t+.05);
+  o.connect(g);g.connect(AC.destination);o.start(t);o.stop(t+.06);
+}
+
+// hum after 20 posts
+let humOsc,humGain;
+function startHum(){
+  initAudio();if(!AC||humOsc)return;
+  humOsc=AC.createOscillator();humGain=AC.createGain();
+  humOsc.type='sawtooth';humOsc.frequency.value=55;
+  humGain.gain.value=0;
+  const lp=AC.createBiquadFilter();lp.type='lowpass';lp.frequency.value=200;
+  humOsc.connect(lp);lp.connect(humGain);humGain.connect(AC.destination);
+  humOsc.start();
+}
+function updateHum(){
+  if(!humGain)return;
+  const intensity=Math.min(1,Math.max(0,(postIdx-20)/20));
+  humGain.gain.setTargetAtTime(intensity*.025,AC.currentTime,.5);
+}
+
+// --- timer ---
+const timerEl=document.getElementById('timer');
+function updateTimer(){
+  const elapsed=Math.round((Date.now()-startT)/1000*speed);
+  const m=Math.floor(elapsed/60),s=elapsed%60;
+  timerEl.textContent=m+':'+(s<10?'0':'')+s;
+}
+setInterval(updateTimer,1000/speed);
+
+// --- exit flash ---
+document.getElementById('back').addEventListener('click',e=>{
+  e.preventDefault();
+  const flash=document.getElementById('flash');
+  flash.style.opacity=1;flash.style.pointerEvents='auto';
+  setTimeout(()=>{window.location.href='../'},1500/speed);
+});
+
+// --- feels hook ---
+setInterval(()=>{
+  window.__feels={scrolled,liked,timeSpent:Math.round((Date.now()-startT)/1000*speed),glitching};
+  if(postIdx>=20&&!humOsc)startHum();
+  if(humOsc)updateHum();
+},200);
+
+// initial audio on first interaction
+document.addEventListener('pointerdown',()=>initAudio(),{once:true});
+document.addEventListener('scroll',()=>initAudio(),{once:true});
+</script></body></html>

@@ -26,111 +26,381 @@ canvas{position:fixed;inset:0;width:100%;height:100%}
 <div id="end"><h2 id="endline"></h2><p>P±, A−, D−. Bittersweet. Low arousal. No dominance at all. Time always wins.</p><div class="row"><button id="again">once more</button><a href="../">← feels</a></div></div>
 <script>
 const cv=document.getElementById('c'),cx=cv.getContext('2d'),$=id=>document.getElementById(id);
-let W,H,dpr;function size(){dpr=Math.min(devicePixelRatio||1,2);W=innerWidth;H=innerHeight;cv.width=W*dpr;cv.height=H*dpr;cx.setTransform(dpr,0,0,dpr,0,0)}size();addEventListener('resize',size);
+const speed=+(new URLSearchParams(location.search).get('speed')||1);
+let W,H,dpr;
+function size(){dpr=Math.min(devicePixelRatio||1,2);W=innerWidth;H=innerHeight;cv.width=W*dpr;cv.height=H*dpr;cx.setTransform(dpr,0,0,dpr,0,0)}
+size();addEventListener('resize',size);
 
-const words=[],MAX=40;let T=0,phase=0,endT=0,mx=W/2,my=H/2;
-// phase 0: collecting  1: return  2: gone  3: end card
+const photos=[],dust=[],ambient=[];
+let T=0,phase=0,endT=0,mx=W/2,my=H/2;
+let lastPolaroid=null;
+// floating dust in lamplight
+for(let i=0;i<80;i++)ambient.push({x:Math.random()*2000,y:Math.random()*1200,vx:(Math.random()-.5)*.12,vy:-.08-Math.random()*.15,sz:.6+Math.random()*2.2,ph:Math.random()*6.28,br:.15+Math.random()*.5})
 
 const PROMPTS=['type something you miss','another one. take your time.','what else?','keep going.','it\'s okay.','one more.','as many as you need.',''];
 let promptIdx=0;
 
+// polaroid sizing
+const PW=()=>Math.min(160,W*.14); // photo width
+const PH=()=>PW()*1.2; // photo height
+const BORDER=()=>PW()*.12;
+const BOTTOM_BORDER=()=>PW()*.28;
+
 // ---------- audio ----------
-let AC,boxOsc=[],boxG,padG,padOsc,reverbIn;
+let AC,boxG,padG,reverbIn,crackleNode,crackleG;
 function audio(){if(AC)return;try{
   AC=new(window.AudioContext||window.webkitAudioContext)();
-  // reverb via feedback delays
   reverbIn=AC.createGain();reverbIn.gain.value=.4;
   [.47,.67,.89,1.13].forEach(t=>{const d=AC.createDelay(2);d.delayTime.value=t;const fb=AC.createGain();fb.gain.value=.5;const lp=AC.createBiquadFilter();lp.type='lowpass';lp.frequency.value=1400;reverbIn.connect(d);d.connect(lp);lp.connect(fb);fb.connect(d);lp.connect(AC.destination)});
-  // music box: pentatonic melody that slows down
   boxG=AC.createGain();boxG.gain.value=.08;boxG.connect(AC.destination);boxG.connect(reverbIn);
-  // warm pad
   padG=AC.createGain();padG.gain.value=0;padG.connect(AC.destination);padG.connect(reverbIn);
-  const notes=[261.6,293.7,329.6,392,440];
-  notes.forEach(f=>{const o=AC.createOscillator();o.type='sine';o.frequency.value=f/2;o.connect(padG);o.start()});
+  [261.6,293.7,329.6,392,440].forEach(f=>{const o=AC.createOscillator();o.type='sine';o.frequency.value=f/2;o.connect(padG);o.start()});
   padG.gain.setTargetAtTime(.025,AC.currentTime,.5);
+  // vinyl crackle
+  const buf=AC.createBuffer(1,AC.sampleRate*2,AC.sampleRate),d=buf.getChannelData(0);
+  for(let i=0;i<d.length;i++){d[i]=Math.random()<.003?(Math.random()-.5)*.8:d[i-1]*.97+(Math.random()-.5)*.005}
+  crackleNode=AC.createBufferSource();crackleNode.buffer=buf;crackleNode.loop=true;
+  crackleG=AC.createGain();crackleG.gain.value=.025;
+  const hp=AC.createBiquadFilter();hp.type='highpass';hp.frequency.value=800;
+  crackleNode.connect(hp);hp.connect(crackleG);crackleG.connect(AC.destination);crackleNode.start();
 }catch(e){}}
-const BOX_NOTES=[0,2,4,3,1,4,2,0,3,1,2,4,0,3,4,1];const SCALE=[261.6,293.7,329.6,392,440,523.3,587.3,659.3];
+
+const BOX_NOTES=[0,2,4,3,1,4,2,0,3,1,2,4,0,3,4,1];
+const SCALE=[261.6,293.7,329.6,392,440,523.3,587.3,659.3];
 let boxIdx=0,boxNext=0,boxInterval=.55;
 function boxTick(){if(!AC||phase>1)return;const t=AC.currentTime;if(t<boxNext)return;
   const f=SCALE[BOX_NOTES[boxIdx%BOX_NOTES.length]]*((boxIdx%16<8)?1:2);boxIdx++;
   const o=AC.createOscillator(),g=AC.createGain();o.type='triangle';o.frequency.value=f;
-  const dur=Math.min(2,boxInterval*1.8);g.gain.setValueAtTime(.06,t);g.gain.exponentialRampToValueAtTime(.001,t+dur);
+  const dur=Math.min(3,boxInterval*1.8);g.gain.setValueAtTime(.06,t);g.gain.exponentialRampToValueAtTime(.001,t+dur);
   o.connect(g);g.connect(boxG);o.start(t);o.stop(t+dur+.1);
-  boxInterval=Math.min(1.8,.55+words.length*.06);boxNext=t+boxInterval;
+  boxInterval=Math.min(2.8,.55+photos.length*.09);boxNext=t+boxInterval;
 }
+function paperSound(){if(!AC)return;const t=AC.currentTime;
+  const buf=AC.createBuffer(1,AC.sampleRate*.15,AC.sampleRate),d=buf.getChannelData(0);
+  for(let i=0;i<d.length;i++){const e=Math.pow(1-i/d.length,2);d[i]=(Math.random()*2-1)*e*.3}
+  const s=AC.createBufferSource();s.buffer=buf;const g=AC.createGain();g.gain.value=.08;
+  const lp=AC.createBiquadFilter();lp.type='lowpass';lp.frequency.value=3000;
+  s.connect(lp);lp.connect(g);g.connect(AC.destination);s.start(t)}
 function chime(high){if(!AC)return;const t=AC.currentTime,f=high?880:440;
   const o=AC.createOscillator(),g=AC.createGain();o.type='sine';o.frequency.value=f;g.gain.setValueAtTime(.1,t);g.gain.exponentialRampToValueAtTime(.001,t+2);o.connect(g);g.connect(reverbIn);o.start(t);o.stop(t+2.5)}
-function fadeAudio(){if(!AC)return;const t=AC.currentTime;boxG&&boxG.gain.setTargetAtTime(0,t,2);padG&&padG.gain.setTargetAtTime(0,t,3)}
+function windSound(){if(!AC)return;const t=AC.currentTime;
+  const buf=AC.createBuffer(1,AC.sampleRate*6,AC.sampleRate),d=buf.getChannelData(0);
+  for(let i=0;i<d.length;i++){const env=Math.sin(i/d.length*Math.PI);d[i]=(Math.random()*2-1)*env*.15}
+  const s=AC.createBufferSource();s.buffer=buf;const g=AC.createGain();g.gain.value=.12;
+  const bp=AC.createBiquadFilter();bp.type='bandpass';bp.frequency.value=400;bp.Q.value=.5;
+  s.connect(bp);bp.connect(g);g.connect(AC.destination);s.start(t)}
+function fadeAudio(){if(!AC)return;const t=AC.currentTime;
+  boxG&&boxG.gain.setTargetAtTime(0,t,2);padG&&padG.gain.setTargetAtTime(0,t,3);
+  crackleG&&crackleG.gain.setTargetAtTime(.06,t,.5);
+  setTimeout(()=>{crackleG&&crackleG.gain.setTargetAtTime(0,AC.currentTime,2)},4000/speed)}
 
-// ---------- words ----------
-function addWord(text){
-  audio();
-  const w={text,x:W/2+(Math.random()-.5)*W*.3,y:H*.65,born:T,alpha:1,size:Math.min(28,Math.max(16,32-text.length*.3)),
-    vx:(Math.random()-.5)*.15,vy:-.12-.06*Math.random(),drift:Math.random()*6.28,
-    warmth:Math.min(1,words.length/12),returning:false,retX:0,retY:0,retA:0};
-  words.push(w);if(words.length>MAX)words.shift();
-  promptIdx=Math.min(PROMPTS.length-1,promptIdx+1);$('ask').textContent=PROMPTS[promptIdx];
-  $('count').textContent=words.length+' '+(words.length===1?'memory':'memories');
-  chime(words.length%3===0);
-  // after 6 words and 20s, or after 15 words, trigger the return
-  const spd=+(new URLSearchParams(location.search).get('speed')||1);
-  if(words.length>=15||(words.length>=6&&T>25))setTimeout(()=>{if(phase===0)beginReturn()},Math.max(1000,8000-words.length*400)/spd);
+// ---------- polaroid placement ----------
+function placePhoto(text){
+  const pw=PW(),ph=PH(),b=BORDER(),bb=BOTTOM_BORDER();
+  const totalW=pw+b*2,totalH=ph+b+bb;
+  const margin=totalW*.6;
+  const x=margin+Math.random()*(W-margin*2);
+  const y=H*.12+Math.random()*(H*.52-totalH);
+  const rot=(Math.random()-.5)*.18; // ±~5 degrees
+  return {text,x,y,rot,pw,ph,b,bb,born:T,devProgress:0,
+    alpha:1,scale:1,hover:0,
+    flyPhase:0,flyDelay:0,flyY:0,flyRot:0,flyVy:0,flyVr:0,flyX:0,flyVx:0,
+    gone:false};
 }
 
-function beginReturn(){
+function addWord(text){
+  audio();
+  const p=placePhoto(text);
+  photos.push(p);
+  promptIdx=Math.min(PROMPTS.length-1,promptIdx+1);
+  $('ask').textContent=PROMPTS[promptIdx];
+  $('count').textContent=photos.length+' '+(photos.length===1?'memory':'memories');
+  paperSound();
+  if(photos.length%3===0)chime(true);else chime(false);
+  // spawn dust motes
+  for(let i=0;i<3;i++)dust.push({x:p.x+Math.random()*p.pw,y:p.y+p.ph,vx:(Math.random()-.5)*.3,vy:-Math.random()*.5-.2,life:2+Math.random()*2,born:T});
+  // trigger return
+  if(photos.length>=15||(photos.length>=6&&T>25/speed))
+    setTimeout(()=>{if(phase===0)beginWind()},Math.max(800,6000-photos.length*300)/speed);
+}
+
+// ---------- the wind ----------
+function beginWind(){
   if(phase!==0)return;phase=1;endT=T;
   $('ask').style.opacity=0;$('inp').style.display='none';
-  fadeAudio();
-  // words come rushing back
-  words.forEach((w,i)=>{w.returning=true;w.retX=W/2+(Math.random()-.5)*200;w.retY=H/2+(Math.random()-.5)*120;w.retA=1;w.retDelay=i*.25});
-  const sp=+(new URLSearchParams(location.search).get('speed')||1);
-  setTimeout(()=>{phase=2;words.forEach(w=>w.retA=0)},(words.length*250+2500)/sp);
-  setTimeout(()=>{phase=3;const lines=['it was real. you were there.','you can\'t go back. but you were there.','they\'re not gone. they\'re just not here.','time took them. time takes everything.','you remember. that\'s not nothing.'];
-    $('endline').textContent=lines[Math.min(lines.length-1,words.length%lines.length)];$('end').classList.add('on')},(words.length*250+5500)/sp);
+  fadeAudio();windSound();
+  // stagger photos flying away
+  const shuffled=[...photos].sort(()=>Math.random()-.5);
+  shuffled.forEach((p,i)=>{
+    p.flyDelay=i*.5/speed;
+    p.flyVy=-(1.5+Math.random()*2.5)*speed;
+    p.flyVr=(Math.random()-.5)*3;
+    p.flyVx=(Math.random()-.5)*2.5;
+    // scatter dust from each departing photo
+    for(let j=0;j<5;j++)dust.push({x:p.x+Math.random()*p.pw,y:p.y+p.ph*.5,vx:(Math.random()-.5)*.8,vy:-Math.random()*.8-.3,life:3+Math.random()*3,born:T+i*.4/speed});
+  });
+  const totalFlyTime=(shuffled.length*.4+4)/speed;
+  setTimeout(()=>{
+    phase=2;
+    photos.forEach(p=>p.gone=true);
+    // place the last face-down polaroid
+    lastPolaroid={x:W/2,y:H*.38,rot:.03,pw:PW(),ph:PH(),b:BORDER(),bb:BOTTOM_BORDER(),
+      born:T,devProgress:1,alpha:0,scale:1,hover:0,faceDown:true,flipProgress:0,text:''};
+  },totalFlyTime*1000);
+  setTimeout(()=>{
+    phase=3;
+    const lines=['it was real. you were there.','you can\'t go back. but you were there.',
+      'they\'re not gone. they\'re just not here.','time took them. time takes everything.',
+      'you remember. that\'s not nothing.'];
+    $('endline').textContent=lines[Math.min(lines.length-1,photos.length%lines.length)];
+    $('end').classList.add('on');
+  },(totalFlyTime+4)*1000/speed);
 }
 
 $('inp').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();const v=$('inp').value.trim();if(v){addWord(v);$('inp').value=''}}});
 $('again').onclick=()=>location.reload();
 addEventListener('pointermove',e=>{mx=e.clientX;my=e.clientY});
 
-// ---------- render ----------
-function draw(){
-  // warm amber background that deepens
-  const warmth=Math.min(1,words.length/20);const bg=phase>=2?[6,4,2]:[10+warmth*8,8+warmth*4,6];
-  cx.fillStyle=`rgb(${bg[0]},${bg[1]},${bg[2]})`;cx.fillRect(0,0,W,H);
+// ---------- rendering ----------
+function drawTable(){
+  cx.fillStyle='#110d09';cx.fillRect(0,0,W,H);
+  // wood grain — richer texture
+  cx.lineWidth=.5;
+  for(let i=0;i<50;i++){
+    const y=H*(i/50)+Math.sin(i*3.7)*8;
+    cx.strokeStyle=i%7===0?'#1e1610':'#16110c';
+    cx.beginPath();cx.moveTo(0,y);
+    for(let x=0;x<W;x+=25)cx.lineTo(x,y+Math.sin(x*.012+i)*4);
+    cx.stroke()}
+  // warm lamp glow — breathing
+  const lampX=W/2,lampY=H*.28,br=1+.06*Math.sin(T*.8);
+  const g=cx.createRadialGradient(lampX,lampY,0,lampX,lampY,Math.max(W,H)*.6);
+  g.addColorStop(0,`rgba(210,180,130,${.10*br})`);
+  g.addColorStop(.25,`rgba(196,169,125,${.06*br})`);
+  g.addColorStop(.55,`rgba(160,130,90,${.02*br})`);
+  g.addColorStop(1,'rgba(0,0,0,0)');
+  cx.fillStyle=g;cx.fillRect(0,0,W,H);
+  // secondary side glow
+  const g2=cx.createRadialGradient(W*.3,H*.5,0,W*.3,H*.5,H*.4);
+  g2.addColorStop(0,'rgba(180,140,80,.015)');g2.addColorStop(1,'rgba(0,0,0,0)');
+  cx.fillStyle=g2;cx.fillRect(0,0,W,H);
+}
+function drawAmbient(dt){
+  const lampX=W/2,lampY=H*.28;
+  for(const p of ambient){
+    p.x+=p.vx+Math.sin(T*.3+p.ph)*.08;
+    p.y+=p.vy;
+    if(p.y<-10){p.y=H+10;p.x=Math.random()*W}
+    if(p.x<-10||p.x>W+10)p.x=Math.random()*W;
+    const dx=p.x-lampX,dy=p.y-lampY,dist=Math.hypot(dx,dy);
+    const lampFade=Math.max(.08,1-dist/(Math.max(W,H)*.5));
+    const twinkle=.5+.5*Math.sin(T*1.5+p.ph*3);
+    const a=p.br*lampFade*twinkle*(phase>=2?.3:1);
+    if(a<.01)continue;
+    cx.fillStyle=`rgba(220,190,140,${a*.35})`;
+    cx.beginPath();cx.arc(p.x,p.y,p.sz,0,6.283);cx.fill();
+    if(p.sz>1.5){cx.fillStyle=`rgba(240,210,160,${a*.12})`;cx.beginPath();cx.arc(p.x,p.y,p.sz*2.5,0,6.283);cx.fill()}
+  }
+}
+function drawVignette(){
+  const depth=Math.min(.4,.12+photos.length*.015);
+  const vig=cx.createRadialGradient(W/2,H*.4,Math.min(W,H)*.25,W/2,H/2,Math.max(W,H)*.65);
+  vig.addColorStop(0,'rgba(0,0,0,0)');vig.addColorStop(1,`rgba(0,0,0,${depth})`);
+  cx.fillStyle=vig;cx.fillRect(0,0,W,H);
+}
 
-  // subtle dust/stars
-  cx.fillStyle='#c4a97d';
-  for(let i=0;i<60;i++){const seed=i*7919,px=(Math.sin(seed)*43758.5453%1+1)%1*W,py=(Math.sin(seed*1.3)*23421.631%1+1)%1*H;
-    const tw=.15+.15*Math.sin(T*.3+seed);cx.globalAlpha=tw*(1-warmth*.5);cx.fillRect(px,py,1.2,1.2)}
-  cx.globalAlpha=1;
+function drawPolaroid(p,faceDown){
+  const totalW=p.pw+p.b*2,totalH=p.ph+p.b+p.bb;
+  cx.save();
+  cx.translate(p.x+totalW/2,p.y+totalH/2);
+  cx.rotate(p.rot+(p.flyRot||0));
+  cx.scale(p.scale+(p.hover||0)*.04,p.scale+(p.hover||0)*.04);
+  cx.translate(-totalW/2,-totalH/2);
 
-  // words floating up
-  for(const w of words){
-    const age=T-w.born,drift=Math.sin(T*.2+w.drift)*20;
-    if(w.returning){
-      const rt=Math.max(0,T-endT-w.retDelay);const ease=1-Math.pow(Math.max(0,1-rt/1.5),3);
-      w.x+=(w.retX-w.x)*ease*.08;w.y+=(w.retY-w.y)*ease*.08;
-      const flash=rt>0&&rt<2?Math.min(1,rt/.3)*Math.max(0,1-(rt-.5)/1.5):0;
-      w.alpha=phase>=2?Math.max(0,w.alpha-.008):flash;
-    }else{
-      w.x+=w.vx+Math.sin(T*.15+w.drift)*.03;w.y+=w.vy;
-      // drift away from cursor
-      const dx=w.x-mx,dy=w.y-my,d=Math.hypot(dx,dy);
-      if(d<120&&d>1){w.x+=dx/d*.8;w.y+=dy/d*.8}
-      w.alpha=Math.max(.04,1-age/55);
+  // shadow
+  cx.shadowColor='rgba(0,0,0,.35)';
+  cx.shadowBlur=12+p.hover*6;
+  cx.shadowOffsetY=4+p.hover*2;
+
+  // white border
+  const cream=faceDown?'#e8e0d4':'#f4f0e8';
+  cx.fillStyle=cream;
+  roundRect(cx,0,0,totalW,totalH,3);
+  cx.fill();
+  cx.shadowColor='transparent';cx.shadowBlur=0;cx.shadowOffsetY=0;
+
+  if(faceDown){
+    // back of polaroid — slightly textured
+    cx.fillStyle='#ddd8cc';
+    roundRect(cx,p.b*.8,p.b*.8,p.pw+p.b*.4,p.ph+p.b*.4,2);
+    cx.fill();
+    // faint logo/mark
+    cx.fillStyle='#c8c0b4';cx.font=`italic ${p.pw*.12}px ui-serif,Georgia,serif`;
+    cx.textAlign='center';cx.fillText('—',totalW/2,totalH*.55);
+  } else {
+    // photo area
+    const dev=Math.min(1,p.devProgress);
+    // start as dark warm amber, reveal to lighter
+    const r=Math.round(40+dev*140),g=Math.round(25+dev*100),b=Math.round(15+dev*60);
+    cx.fillStyle=`rgb(${r},${g},${b})`;
+    cx.fillRect(p.b,p.b,p.pw,p.ph);
+
+    // vignette inside photo area
+    const vig=cx.createRadialGradient(p.b+p.pw/2,p.b+p.ph/2,p.pw*.2,p.b+p.pw/2,p.b+p.ph/2,p.pw*.7);
+    vig.addColorStop(0,'rgba(0,0,0,0)');
+    vig.addColorStop(1,`rgba(0,0,0,${.18+.2*(1-dev)})`);
+    cx.fillStyle=vig;cx.fillRect(p.b,p.b,p.pw,p.ph);
+    // older photos get a warm sepia wash
+    const age=Math.min(1,(T-p.born)/30);
+    if(age>.1){cx.fillStyle=`rgba(180,140,80,${age*.04})`;cx.fillRect(p.b,p.b,p.pw,p.ph)}
+
+    // text — appears as it develops
+    if(dev>.15){
+      const textAlpha=Math.min(1,(dev-.15)/.5)*p.alpha;
+      cx.save();
+      cx.beginPath();cx.rect(p.b+4,p.b+4,p.pw-8,p.ph-8);cx.clip();
+      cx.fillStyle=`rgba(240,219,184,${textAlpha*.9})`;
+      cx.font=`italic 300 ${Math.min(p.pw*.13,18)}px ui-serif,Georgia,serif`;
+      cx.textAlign='center';
+      // word wrap
+      const maxW=p.pw-16,words=p.text.split(' ');
+      let line='',lines=[],lineH=Math.min(p.pw*.15,20);
+      for(const word of words){
+        const test=line?line+' '+word:word;
+        if(cx.measureText(test).width>maxW&&line){lines.push(line);line=word}
+        else line=test;
+      }
+      if(line)lines.push(line);
+      const startY=p.b+p.ph/2-(lines.length-1)*lineH/2;
+      for(let i=0;i<lines.length;i++)cx.fillText(lines[i],p.b+p.pw/2,startY+i*lineH);
+      cx.restore();
     }
-    if(w.alpha<=0)continue;
-    const hue=35+w.warmth*10,lit=70-age*.3;
-    cx.font=`300 ${w.size}px ui-serif,Georgia,serif`;cx.textAlign='center';cx.fillStyle=`hsla(${hue},60%,${Math.max(30,lit)}%,${w.alpha})`;
-    cx.shadowColor=`hsla(${hue},80%,60%,.${Math.round(w.alpha*3)})`;cx.shadowBlur=w.alpha*18;
-    cx.fillText(w.text,w.x+drift,w.y);cx.shadowBlur=0;
+
+    // warm glow on hover
+    if(p.hover>0){
+      cx.fillStyle=`rgba(196,169,125,${p.hover*.06})`;
+      cx.fillRect(p.b,p.b,p.pw,p.ph);
+    }
+
+    // subtle film grain
+    if(dev>.3){
+      cx.globalAlpha=.03;
+      for(let i=0;i<20;i++){
+        const gx=p.b+Math.random()*p.pw,gy=p.b+Math.random()*p.ph;
+        cx.fillStyle=Math.random()>.5?'#fff':'#000';
+        cx.fillRect(gx,gy,1,1);
+      }
+      cx.globalAlpha=1;
+    }
+  }
+
+  // edge highlight on the white border
+  cx.strokeStyle='rgba(255,255,255,.06)';cx.lineWidth=.5;
+  roundRect(cx,0,0,totalW,totalH,3);cx.stroke();
+
+  cx.restore();
+}
+
+function roundRect(ctx,x,y,w,h,r){
+  ctx.beginPath();ctx.moveTo(x+r,y);ctx.lineTo(x+w-r,y);ctx.arcTo(x+w,y,x+w,y+r,r);
+  ctx.lineTo(x+w,y+h-r);ctx.arcTo(x+w,y+h,x+w-r,y+h,r);ctx.lineTo(x+r,y+h);
+  ctx.arcTo(x,y+h,x,y+h-r,r);ctx.lineTo(x,y+r);ctx.arcTo(x,y,x+r,y,r);ctx.closePath();
+}
+
+function drawDust(){
+  for(let i=dust.length-1;i>=0;i--){
+    const d=dust[i],age=T-d.born;
+    if(age>d.life){dust.splice(i,1);continue}
+    d.x+=d.vx;d.y+=d.vy;d.vy*=.99;
+    const a=Math.max(0,1-age/d.life)*.3;
+    cx.fillStyle=`rgba(196,169,125,${a})`;
+    cx.fillRect(d.x,d.y,1.5,1.5);
   }
 }
 
+function draw(dt){
+  drawTable();
+  drawAmbient(dt);
+
+  // phase 0: photos on table
+  if(phase===0||phase===1){
+    for(const p of photos){
+      if(p.gone)continue;
+      // develop
+      p.devProgress=Math.min(1,p.devProgress+dt*speed*.5);
+      // hover detection
+      const totalW=p.pw+p.b*2,totalH=p.ph+p.b+p.bb;
+      const cx2=p.x+totalW/2,cy2=p.y+totalH/2;
+      const dist=Math.hypot(mx-cx2,my-cy2);
+      const targetHover=dist<totalW*.8?1:0;
+      p.hover+=(targetHover-p.hover)*dt*8;
+
+      if(phase===1){
+        // wind: fly away
+        const flyT=Math.max(0,T-endT-p.flyDelay);
+        if(flyT>0&&!p.gone){
+          p.flyY+=p.flyVy*dt*60;
+          p.flyRot+=p.flyVr*dt;
+          p.flyX+=p.flyVx*dt*60;
+          p.flyVy-=.03*speed*dt*60;
+          p.flyVx+=(Math.sin(T*3+p.flyDelay)*0.1)*dt*60;
+          // flutter
+          p.rot+=Math.sin(T*5+p.flyDelay*10)*.003;
+        }
+        // apply fly offset
+        cx.save();cx.translate(p.flyX,p.flyY);
+        const offScreen=p.y+p.flyY<-300;
+        if(offScreen){p.gone=true;cx.restore();continue}
+        p.alpha=Math.max(0,1-Math.max(0,-p.flyY)/(H*.6));
+        cx.globalAlpha=p.alpha;
+        drawPolaroid(p,false);
+        cx.globalAlpha=1;cx.restore();
+      } else {
+        drawPolaroid(p,false);
+      }
+    }
+  }
+
+  // phase 2: empty table + face-down polaroid fading in
+  if(phase>=2&&lastPolaroid){
+    lastPolaroid.alpha=Math.min(1,lastPolaroid.alpha+dt*speed*.4);
+    cx.globalAlpha=lastPolaroid.alpha;
+    // slow flip
+    if(phase>=2){
+      lastPolaroid.flipProgress=Math.min(1,lastPolaroid.flipProgress+dt*speed*.08);
+    }
+    const faceDown=lastPolaroid.flipProgress<.5;
+    // simulate 3D flip with x-scale
+    const flipT=lastPolaroid.flipProgress;
+    const scaleX=Math.abs(Math.cos(flipT*Math.PI));
+    cx.save();
+    const totalW=lastPolaroid.pw+lastPolaroid.b*2;
+    const totalH=lastPolaroid.ph+lastPolaroid.b+lastPolaroid.bb;
+    cx.translate(lastPolaroid.x+totalW/2,lastPolaroid.y+totalH/2);
+    cx.scale(Math.max(.01,scaleX),1);
+    cx.translate(-(lastPolaroid.x+totalW/2),-(lastPolaroid.y+totalH/2));
+    drawPolaroid(lastPolaroid,faceDown);
+    cx.restore();
+    cx.globalAlpha=1;
+  }
+
+  drawDust();
+  drawVignette();
+
+  // cursor as grabbing hand during wind phase
+  if(phase===1){
+    document.body.style.cursor='grabbing';
+  } else if(phase>=2){
+    document.body.style.cursor='default';
+  }
+}
+
+// ---------- main loop ----------
 let last=performance.now();
-function loop(now){const dt=Math.min(.1,(now-last)/1000);last=now;T+=dt;boxTick();draw();
-  window.__feels={words:words.length,phase,T:Math.round(T),texts:words.map(w=>w.text)};
+function loop(now){
+  const dt=Math.min(.1,(now-last)/1000);last=now;T+=dt*speed;
+  boxTick();draw(dt);
+  window.__feels={words:photos.length,phase,T:Math.round(T/speed),texts:photos.map(w=>w.text)};
   requestAnimationFrame(loop)}
 requestAnimationFrame(loop);
 setTimeout(()=>$('inp').focus(),400);
