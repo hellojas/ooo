@@ -65,8 +65,8 @@ h3{font:600 13px/1 ui-sans-serif,system-ui;text-transform:uppercase;letter-spaci
 .list span{font-size:13px;padding:3px 10px;border-radius:99px;background:#1a1924;color:#bdb8cc}
 .list span.pick{background:#e9e6f2;color:#0b0b10;font-weight:700}
 .card .count{position:absolute;bottom:14px;right:16px;font:600 12px/1 ui-sans-serif,system-ui;opacity:.45;letter-spacing:.02em}
-.card .vote{position:absolute;bottom:12px;left:16px;background:none;border:none;cursor:pointer;font:600 13px/1 ui-sans-serif,system-ui;color:inherit;opacity:.5;padding:2px 6px;border-radius:8px;transition:all .2s;display:flex;align-items:center;gap:4px;z-index:2}
-.card .vote:hover{opacity:.9;transform:scale(1.1)}
+.card .vote{position:absolute;bottom:8px;left:10px;background:none;border:none;cursor:pointer;font:600 15px/1 ui-sans-serif,system-ui;color:inherit;opacity:.55;padding:10px 14px;border-radius:12px;transition:all .2s;display:flex;align-items:center;gap:5px;z-index:2}
+.card .vote:hover{opacity:.9;transform:scale(1.12);background:#ffffff12}
 .card .vote.voted{opacity:.85}
 .card .vote .h{transition:transform .3s cubic-bezier(.3,1.6,.5,1)}
 .card .vote.voted .h{transform:scale(1.2)}
@@ -132,6 +132,7 @@ allCards.sort((a,b)=>{const at=a.querySelector('.vote')?.dataset.toy||'';const b
 const buckets=[document.getElementById('cards'),document.getElementById('cards2'),document.getElementById('cards3'),document.getElementById('cards4')];
 allCards.forEach((card,i)=>{buckets[Math.floor(i/3)]?.appendChild(card)})
 // vote clicks
+document.querySelectorAll('a.card').forEach(a=>{a.addEventListener('click',e=>{if(e.target.closest('.vote')){e.preventDefault()}})});
 document.querySelectorAll('.vote').forEach(btn=>{
   btn.addEventListener('click',e=>{e.preventDefault();e.stopPropagation();
     const t=btn.dataset.toy;if(voted[t])return;
@@ -144,7 +145,8 @@ document.querySelectorAll('.vote').forEach(btn=>{
 });
 // track clicks
 document.querySelectorAll('a.card').forEach(card=>{
-  card.addEventListener('click',()=>{
+  card.addEventListener('click',e=>{
+    if(e.target.closest('.vote'))return;
     const cls=Array.from(card.classList).find(c=>toys.includes(c)||c==='tender');
     const name=cls==='tender'?'tenderness':cls;
     if(name)setDoc(doc(db,"feels",name),{clicks:increment(1)},{merge:true}).catch(()=>{});
