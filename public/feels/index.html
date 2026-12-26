@@ -122,9 +122,15 @@ const toys=["awe","dread","glee","nostalgia","rage","tenderness","serenity","env
 // load counts
 const cls4toy=t=>t==='tenderness'?'tender':t;
 for(const t of toys){try{const snap=await getDoc(doc(db,"feels",t));if(snap.exists()){const n=snap.data().clicks||0;const el=document.querySelector(`.${cls4toy(t)} .count`);if(el)el.textContent=n+' pick'+(n===1?'':'s')}}catch(e){}}
-// load votes
+// load votes + sort by popularity
 const voted=JSON.parse(localStorage.getItem('feels-votes')||'{}');
-for(const t of toys){try{const snap=await getDoc(doc(db,"feels",t));if(snap.exists()){const v=snap.data().votes||0;const btn=document.querySelector(`.vote[data-toy="${t}"]`);if(btn){btn.querySelector('.vc').textContent=v||'';if(voted[t]){btn.classList.add('voted');btn.querySelector('.h').innerHTML='&#9829;'}}}}catch(e){}}
+const voteCounts={};
+for(const t of toys){try{const snap=await getDoc(doc(db,"feels",t));if(snap.exists()){const v=snap.data().votes||0;voteCounts[t]=v;const btn=document.querySelector(`.vote[data-toy="${t}"]`);if(btn){btn.querySelector('.vc').textContent=v||'';if(voted[t]){btn.classList.add('voted');btn.querySelector('.h').innerHTML='&#9829;'}}}}catch(e){voteCounts[t]=0}}
+// sort cards by votes descending
+const allCards=[...document.querySelectorAll('a.card')];
+allCards.sort((a,b)=>{const at=a.querySelector('.vote')?.dataset.toy||'';const bt=b.querySelector('.vote')?.dataset.toy||'';return(voteCounts[bt]||0)-(voteCounts[at]||0)});
+const buckets=[document.getElementById('cards'),document.getElementById('cards2'),document.getElementById('cards3'),document.getElementById('cards4')];
+allCards.forEach((card,i)=>{buckets[Math.floor(i/3)]?.appendChild(card)})
 // vote clicks
 document.querySelectorAll('.vote').forEach(btn=>{
   btn.addEventListener('click',e=>{e.preventDefault();e.stopPropagation();
